@@ -1,5 +1,9 @@
 # RAFIQ — Human Support Assistant Booking Platform for People with Disabilities
 
+<p align="center">
+  <img src="docs/rafiq-logo.jpeg" width="220" alt="RAFIQ logo">
+</p>
+
 **RAFIQ** ("Rafeeq" — Arabic for *companion / friend*) is an **AI-powered Accessibility Marketplace**: a two-sided platform that connects people with disabilities to trained support assistants, while wrapping the journey in AI — sign-language recognition, voice commands, accessible navigation, emergency SOS, and personalized assistance.
 
 > 🏆 **Competition / demo material is in [`docs/COMPETITION_PITCH.md`](docs/COMPETITION_PITCH.md)** — presentation prompt, slide-by-slide script, demo checklist, and judge Q&A.
@@ -8,6 +12,7 @@
 
 | File | What it is |
 |---|---|
+| 🎬 [`docs/rafiq-demo-video.mp4`](docs/rafiq-demo-video.mp4) | **RAFIQ demo video** — walkthrough of the app in action |
 | 📊 [`docs/RAFIQ_pitch_deck.pptx`](docs/RAFIQ_pitch_deck.pptx) | **16-slide pitch deck** (AI-powered Accessibility Marketplace) — ready to present/edit |
 | 📋 [`docs/CLAUDE_IMPACTX_PROMPT.md`](docs/CLAUDE_IMPACTX_PROMPT.md) | **Claude/power-user prompt** — full Strategy Coach brief with project details pre-filled + all 7 tasks executed (validation, workload, 7:45 pitch timing, Q&A, 110-pt scorecard, timeline) |
 | 📈 [`docs/MAX_SCORE_PLAN.md`](docs/MAX_SCORE_PLAN.md) | **73 → 110 action plan** — per-criterion checklist to close every gap incl. both +5 bonuses (Google Integration, Presentation Efficiency), with Google Gemini wiring done in code |

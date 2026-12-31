@@ -1,25 +1,46 @@
+# Gradle / Android
 *.iml
 .gradle
 .kotlin
 /local.properties
+local.properties
 /.idea
 /idea
+.idea
 app/.idea
-/gradle-9.3.0
 .DS_Store
 /build
 /app/build
 /captures
 .externalNativeBuild
 .cxx
-local.properties
+/gradle-9.3.0
 mediapipe-master/
-/keystore.properties
-/app/keystore.properties
-/app/google-services.json
+
 # Local-only secrets (API keys live here, never committed)
 /gradle-secrets.properties
 /gradle.properties.local
+/gradle.properties.secret
+keystore.properties
+/app/keystore.properties
+*.jks
+*.keystore
+/keystore/
+/app/google-services.json
+*.aab
+*.apk
+!gradle/wrapper/gradle-wrapper.jar
 
-# build log
+# Backend
+backend/node_modules/
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/coverage/
+backend/*.log
+
+# Logs / misc
 gradle_build.log
+*.log
+.DS_Store
+Thumbs.db

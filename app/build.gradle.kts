@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -12,121 +14,73 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+/**
+ * Reads a secret from (in order): gradle-secrets.properties (git-ignored),
+ * a Gradle project property (-PNAME=value / ~/.gradle/gradle.properties),
+ * or the supplied default. Never hard-code real keys in this file.
+ */
+fun secret(name: String, defaultValue: String = ""): String {
+    val secretsFile = rootProject.file("gradle-secrets.properties")
+    val fromFile = if (secretsFile.exists()) {
+        secretsFile.readLines()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("$name=") }
+            ?.substringAfter("$name=", "")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    } else null
+    return fromFile
+        ?: (project.findProperty(name) as? String)?.takeIf { it.isNotBlank() }
+        ?: defaultValue
+}
+
+fun wsUrlFor(apiBaseUrl: String): String {
+    val root = apiBaseUrl.trimEnd('/').removeSuffix("/api").trimEnd('/')
+    return when {
+        root.startsWith("https://") -> "wss://" + root.removePrefix("https://") + "/ws"
+        root.startsWith("http://") -> "ws://" + root.removePrefix("http://") + "/ws"
+        else -> "$root/ws"
+    }
+}
+
+// Release signing material lives outside version control (keystore.properties is git-ignored).
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val hasReleaseKeystore = keystorePropertiesFile.exists() &&
+    keystoreProperties.getProperty("storeFile")?.isNotBlank() == true
+
+val geminiApiKey: String = secret("GEMINI_API_KEY", "YOUR_API_KEY_HERE")
+val openAiApiKey: String = secret("OPENAI_API_KEY", "")
+val openAiBaseUrl: String = secret("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
+val openAiModel: String = secret("OPENAI_MODEL", "gpt-3.5-turbo")
+val geminiBaseUrl: String = secret(
+    "GEMINI_BASE_URL",
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+)
+val geminiModel: String = secret("GEMINI_MODEL", "gemini-2.5-flash")
+// No hard-coded fallback key: a key committed to source control must be treated as leaked.
+val mapsApiKey: String = secret("MAPS_API_KEY", "")
+
+// Backend endpoints. Debug defaults to the Android emulator host loopback (10.0.2.2);
+// on a physical device set RAFIQ_DEBUG_API_BASE_URL in gradle-secrets.properties to
+// http://<your-computer-lan-ip>:3000/api/. Release must be an HTTPS endpoint.
+val debugApiBaseUrl: String = secret("RAFIQ_DEBUG_API_BASE_URL", "http://10.0.2.2:3000/api/")
+val releaseApiBaseUrl: String = secret("RAFIQ_RELEASE_API_BASE_URL", "https://api.rafiq.app/api/")
+
 android {
-    namespace = "com.example.rafiq"
-    compileSdk = 35
-
-    val geminiApiKey: String = run {
-        val secretsFile: java.io.File = rootProject.file("gradle-secrets.properties")
-        var value: String? = null
-        if (secretsFile.exists()) {
-            value = secretsFile.readLines()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("GEMINI_API_KEY=") }
-                ?.substringAfter("GEMINI_API_KEY=")
-                ?.trim()
-        }
-        value
-            ?: (project.findProperty("GEMINI_API_KEY") as? String)
-            ?: "YOUR_API_KEY_HERE"
-    }
-
-    val openAiApiKey: String = run {
-        val secretsFile: java.io.File = rootProject.file("gradle-secrets.properties")
-        var value: String? = null
-        if (secretsFile.exists()) {
-            value = secretsFile.readLines()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("OPENAI_API_KEY=") }
-                ?.substringAfter("OPENAI_API_KEY=")
-                ?.trim()
-        }
-        value
-            ?: (project.findProperty("OPENAI_API_KEY") as? String)
-            ?: ""
-    }
-
-    val openAiBaseUrl: String = run {
-        val secretsFile: java.io.File = rootProject.file("gradle-secrets.properties")
-        var value: String? = null
-        if (secretsFile.exists()) {
-            value = secretsFile.readLines()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("OPENAI_BASE_URL=") }
-                ?.substringAfter("OPENAI_BASE_URL=")
-                ?.trim()
-        }
-        value
-            ?: (project.findProperty("OPENAI_BASE_URL") as? String)
-            ?: "https://api.openai.com/v1/chat/completions"
-    }
-
-    val openAiModel: String = run {
-        val secretsFile: java.io.File = rootProject.file("gradle-secrets.properties")
-        var value: String? = null
-        if (secretsFile.exists()) {
-            value = secretsFile.readLines()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("OPENAI_MODEL=") }
-                ?.substringAfter("OPENAI_MODEL=")
-                ?.trim()
-        }
-        value
-            ?: (project.findProperty("OPENAI_MODEL") as? String)
-            ?: "gpt-3.5-turbo"
-    }
-
-    val geminiBaseUrl: String = run {
-        val secretsFile: java.io.File = rootProject.file("gradle-secrets.properties")
-        var value: String? = null
-        if (secretsFile.exists()) {
-            value = secretsFile.readLines()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("GEMINI_BASE_URL=") }
-                ?.substringAfter("GEMINI_BASE_URL=")
-                ?.trim()
-        }
-        value
-            ?: (project.findProperty("GEMINI_BASE_URL") as? String)
-            ?: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-    }
-
-    val geminiModel: String = run {
-        val secretsFile: java.io.File = rootProject.file("gradle-secrets.properties")
-        var value: String? = null
-        if (secretsFile.exists()) {
-            value = secretsFile.readLines()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("GEMINI_MODEL=") }
-                ?.substringAfter("GEMINI_MODEL=")
-                ?.trim()
-        }
-        value
-            ?: (project.findProperty("GEMINI_MODEL") as? String)
-            ?: "gemini-2.5-flash"
-    }
-
-    val mapsApiKey: String = run {
-        val secretsFile: java.io.File = rootProject.file("gradle-secrets.properties")
-        var value: String? = null
-        if (secretsFile.exists()) {
-            value = secretsFile.readLines()
-                .map { it.trim() }
-                .firstOrNull { it.startsWith("MAPS_API_KEY=") }
-                ?.substringAfter("MAPS_API_KEY=")
-                ?.trim()
-        }
-        value
-            ?: (project.findProperty("MAPS_API_KEY") as? String)
-            ?: "***REMOVED_API_KEY***"
-    }
+    namespace = "com.rafiq.app"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.rafiq"
+        applicationId = "com.rafiq.app"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -141,23 +95,36 @@ android {
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
-            buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
-            buildConfigField("String", "OPENAI_API_KEY", "\"$openAiApiKey\"")
-            buildConfigField("String", "OPENAI_BASE_URL", "\"$openAiBaseUrl\"")
-            buildConfigField("String", "OPENAI_MODEL", "\"$openAiModel\"")
-            buildConfigField("String", "GEMINI_BASE_URL", "\"$geminiBaseUrl\"")
-            buildConfigField("String", "GEMINI_MODEL", "\"$geminiModel\"")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
+            buildConfigField("String", "WS_URL", "\"${wsUrlFor(releaseApiBaseUrl)}\"")
+            buildConfigField("boolean", "IS_DEBUG_BUILD", "false")
         }
         debug {
-            buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
-            buildConfigField("String", "OPENAI_API_KEY", "\"$openAiApiKey\"")
-            buildConfigField("String", "OPENAI_BASE_URL", "\"$openAiBaseUrl\"")
-            buildConfigField("String", "OPENAI_MODEL", "\"$openAiModel\"")
-            buildConfigField("String", "GEMINI_BASE_URL", "\"$geminiBaseUrl\"")
-            buildConfigField("String", "GEMINI_MODEL", "\"$geminiModel\"")
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+            buildConfigField("String", "WS_URL", "\"${wsUrlFor(debugApiBaseUrl)}\"")
+            buildConfigField("boolean", "IS_DEBUG_BUILD", "true")
         }
     }
     compileOptions {
@@ -188,7 +155,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    
+
     // Navigation
     implementation(libs.androidx.navigation.compose)
 
@@ -228,7 +195,7 @@ dependencies {
     // osmdroid (OpenStreetMap — no API key required)
     implementation(libs.osmdroid.android)
 
-    // Google Maps SDK — live tracking (demo key from gradle-secrets.properties)
+    // Google Maps SDK — live tracking (key from gradle-secrets.properties / -PMAPS_API_KEY)
     implementation(libs.play.services.maps)
 
     // Google Pay — sandbox payment scaffold

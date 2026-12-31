@@ -139,7 +139,7 @@ Outputs
   Accessibility considerations (wheelchair ramps, sign availability, etc.)
 ```
 
-In the app today: users pick needs, journey, date/time and budget → the engine scores and sorts the assistant pool, relaxes the budget filter if needed, and shows estimated hours + total before confirmation (`AssistantRepositoryImpl` + `AssistantBookingViewModel`). Route/travel-time inputs are the next evolution step (see Roadmap).
+In the app today: users pick needs, journey, date/time and budget → the backend matching engine (`POST /api/assistants/match`, `backend/src/services/marketplace.js`) scores and sorts approved, available assistants by matched needs → rating → real distance, relaxes the budget filter if needed, and the server computes hours + total when the booking is created (`POST /api/bookings`). The app maps the results in `AssistantRepositoryImpl` / `AssistantBookingViewModel` and falls back to the bundled demo pool when offline. Route/travel-time inputs are the next evolution step (see Roadmap).
 
 ---
 
@@ -188,7 +188,7 @@ In the app today: users pick needs, journey, date/time and budget → the engine
 - **Assistant Booking:** Registration, needs selection, journey, budget, matched results, confirm (built).
 - **Profile (future):** Accessibility profile, subscription tier, booking history.
 - **Settings (future):** Premium user plan, language, notifications, payment methods.
-- **Admin Dashboard (future):** Assistant onboarding/verification, commission ledger, location accessibility audits, partner contracts.
+- **Admin Dashboard (API done, UI future):** admin endpoints now cover assistant onboarding/verification/suspension, bookings listing and platform stats (`/api/admin/*`); a web dashboard UI, commission ledger payouts, location accessibility audits and partner contracts come later.
 
 ---
 
@@ -197,18 +197,22 @@ In the app today: users pick needs, journey, date/time and budget → the engine
 ```
 rafiq/
 ├── app/          Android app (Kotlin, Jetpack Compose, Hilt, Room)
-│   └── src/main/java/com/example/rafiq/
-│       ├── domain/model/            domain models (Assistant, DisabilityNeed, BookingRequest, Booking, BookingRecord, MatchExplanation)
-│       ├── domain/repository/       repository interfaces (AssistantRepository, BookingRepository, PlaceRepository)
-│       ├── data/repository/         implementations + matching engine + sample Cairo assistant pool
-│       ├── data/local/              Room: entities + DAOs (contacts, medications, places, chat, booking records)
+│   ├── src/main/java/com/rafiq/app/
+│   │   ├── domain/model/            domain models (Assistant, DisabilityNeed, BookingRequest, Booking, BookingRecord, MatchExplanation)
+│   │   ├── domain/repository/       repository interfaces (AssistantRepository, BookingRepository, PlaceRepository)
+│   │   ├── data/remote/             Retrofit APIs + DTOs (auth, users, chat, scoreboard, marketplace: matching + bookings)
+│   │   ├── data/repository/         implementations; calls the backend marketplace API, falls back to the offline demo pool
+│   │   ├── data/local/              Room: entities + DAOs (contacts, medications, places, chat, booking records)
+│   │   └── data/hardware/           TTS, UserLocationProvider (last-known location for real distances)
 │       ├── presentation/assistant/  AssistantBookingViewModel + AssistantBookingScreen (form → results → confirm → rate)
 │       ├── presentation/bookinghistory/  Booking history + invoice screens with ratings
 │       ├── presentation/home/       Home screen with compact hero + primary booking action
 │       ├── presentation/signlanguage/  CameraX 🔗 MediaPipe gestures + landmark classifier (OK/Rock/L)
 │       ├── util/                    pure-Kotlin classifiers for fall detection, etc.
 │       └── ui/components/           reusable packaging (BookingComponents, RafiqComponents)
-├── backend/      REST + WebSocket API (Express, PostgreSQL, JWT)
+├── backend/      REST + WebSocket API (Express, PostgreSQL, JWT), marketplace routes, tests, Dockerfile
+├── scripts/      release helper scripts (upload keystore generator)
+├── .github/      CI workflow (backend tests + Android unit tests / debug build)
 └── gradle/       Gradle wrapper config
 ```
 
@@ -216,7 +220,7 @@ rafiq/
 
 ## Prerequisites
 
-- **Android:** Android Studio (or JDK 17), SDK 35
+- **Android:** Android Studio (or JDK 17+), Android SDK 36
 - **Backend:** Node.js 18+, PostgreSQL 14+
 
 ## Backend Setup
@@ -247,8 +251,10 @@ The backend runs the REST API on `/api` and a WebSocket server on `/ws`. See `ba
 
 1. Open the project root in Android Studio.
 2. Create `local.properties` with `sdk.dir` if needed.
-3. Point the app at your backend in `app/src/main/java/com/example/rafiq/data/remote/api/ApiConstants.kt`:
-   - `BASE_URL` and `WS_URL` default to `http://192.168.137.1:3000/...` (emulator host). Use `http://10.0.2.2:3000` for the Android emulator, or your LAN IP on a physical device.
+3. **Backend URL (per build type, set in `gradle-secrets.properties`, never committed):**
+   - Debug builds default to `http://10.0.2.2:3000/api/` (Android emulator → host machine). On a physical phone, add `RAFIQ_DEBUG_API_BASE_URL=http://<your-computer-lan-ip>:3000/api/` to `gradle-secrets.properties`.
+   - Release builds default to `https://api.rafiq.app/api/` — override with `RAFIQ_RELEASE_API_BASE_URL=https://your-domain/api/` before shipping. **Cleartext HTTP is only allowed in debug builds** (`app/src/debug/AndroidManifest.xml`); release builds are HTTPS-only.
+   - Values are exposed as `BuildConfig.API_BASE_URL` / `BuildConfig.WS_URL` (see `ApiConstants.kt`).
 4. **AI keys (optional but recommended):** create a local `gradle-secrets.properties` at the repo root with an **OpenAI-compatible** key for real AI replies:
    - `OPENAI_API_KEY=sk-or-...` (OpenRouter) or `sk-...` (OpenAI / other providers).
    - **Google Gemini:** set `GEMINI_API_KEY=AIza...` (Gemini keys start with `AIza`). When present, RAFIQ uses Google's Gemini endpoint (`GEMINI_BASE_URL`, default `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`) with model `GEMINI_MODEL` (default `gemini-2.5-flash`) — path to the +5 Google Integration bonus. Gemini keys work without any OpenAI key.
@@ -257,12 +263,49 @@ The backend runs the REST API on `/api` and a WebSocket server on `/ws`. See `ba
    This file is git-ignored; without a valid key the app uses the intelligent built-in accessibility fallback. API timeouts are short (8s) so chat stays responsive even when the demo backend isn't running.
 5. Build & run: `./gradlew :app:assembleDebug` or press **Run** in Android Studio. **Reinstall the app** to pick up the latest map/tile changes.
 
-### Demo Account
+### Demo Accounts (after `npm run migrate && npm run seed`)
 
-```
-Email:    demo@rafiq.app
-Password: demo1234
-```
+| Role | Email | Password |
+|---|---|---|
+| Customer | `demo@rafiq.app` | `demo1234` |
+| Assistant (×8, approved) | `assistant1@rafiq.app` … `assistant8@rafiq.app` | `rafiq1234` |
+| Admin | `admin@rafiq.app` | `admin1234` (override with `ADMIN_EMAIL` / `ADMIN_PASSWORD` before seeding) |
+
+The Android app signs in with the customer account; assistant and admin accounts are used against the API (see `backend/README.md`).
+
+## Release Build & Play Store Prep
+
+The project is now release-configured:
+
+- **Application ID:** `com.rafiq.app` (was `com.example.rafiq`, which Google Play rejects). Change it now if you own a domain — it is permanent after the first upload.
+- **SDK levels:** `compileSdk` / `targetSdk` 36, `minSdk` 24.
+- **Signing:** `app/build.gradle.kts` reads `keystore.properties` (git-ignored) when present and signs the release build with it. Generate the upload key once:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts/create-upload-keystore.ps1
+  ```
+
+  Back up the generated keystore **and** `keystore.properties` — they are not in git and are required to update the app.
+- **Release build:** `./gradlew :app:bundleRelease` → `app/build/outputs/bundle/release/app-release.aab` (R8 minify + resource shrinking enabled, rules in `app/proguard-rules.pro`). Without `keystore.properties` the bundle is produced unsigned.
+- **Secrets:** there is **no hard-coded API key fallback** any more. Set `MAPS_API_KEY`, `GEMINI_API_KEY`, etc. in `gradle-secrets.properties`; anything compiled into the APK can be extracted, so restrict the Maps key to your package name + signing SHA-1 in Google Cloud Console, and plan to proxy AI calls through the backend before launch.
+
+> ⚠️ **Key rotation:** an earlier commit pushed a fallback Google Maps key in `app/build.gradle.kts`. Treat that key as compromised — delete/rotate it in Google Cloud Console and restrict the replacement. The AI keys (Gemini/OpenAI) are compiled into the APK as `BuildConfig` fields, so treat them as extractable: use restricted/throwaway keys for now and move AI calls behind the backend before launch.
+
+### Store launch checklist (Google Play first, App Store later)
+
+**Already done in this repo:** non-example application ID (`com.rafiq.app`), targetSdk 36, release signing hook, R8 minify + resource shrinking + ProGuard rules, HTTPS-only release networking, env-based API URLs, no hard-coded secrets, backend marketplace lifecycle + admin review + pricing, Dockerfile, CI.
+
+**Still required before you can publish:**
+
+1. **Host the backend** (Render/Railway/Fly.io/VPS + managed Postgres) behind HTTPS, e.g. `https://api.yourdomain.com`. Set `DATABASE_URL`, a strong `JWT_SECRET`, `CORS_ORIGIN`, and `ADMIN_EMAIL`/`ADMIN_PASSWORD`; the Docker image runs migrations on boot. Point `RAFIQ_RELEASE_API_BASE_URL` at it.
+2. **Rotate keys** (Maps, Gemini, OpenAI — see warning above) and restrict the Maps key by package name + release signing SHA-1.
+3. **Create the upload keystore** with `scripts/create-upload-keystore.ps1`, back it up, then build `./gradlew :app:bundleRelease`.
+4. **Google Play Console ($25 one-time):** create the app, enroll in Play App Signing, upload the AAB to Internal testing first. Complete **App content**: privacy policy URL, Data safety form (location, contacts/SMS for SOS, account data), content rating, target audience, and **account deletion** (in-app or web URL — required once accounts exist). New personal developer accounts must run a **closed test with 12 testers for 14 days** before production. Store listing needs a 512×512 icon, 1024×500 feature graphic and phone screenshots (current repo only ships `mipmap-mdpi` icons — export proper assets in `mipmap-*` densities).
+5. **Sensitive permissions to declare in Play Console:** the manifest requests `SEND_SMS`, `CALL_PHONE`, `ACCESS_FINE_LOCATION`, `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `FOREGROUND_SERVICE_SPECIAL_USE` and `FOREGROUND_SERVICE_LOCATION` (SOS text/call, medication reminders, fall detection, live location sharing). Play requires justification/declarations for these; verify every runtime permission request has a clear in-app rationale and a graceful denial path before submitting.
+6. **Privacy & safety for a disability app:** collect explicit consent for location and SMS/call permissions, explain SOS/fall detection is best-effort and not a medical or emergency service, and have the privacy policy + terms of service reviewed for Egypt/EU data rules if you launch there.
+7. **Before real money moves:** replace Google Pay TEST with a live gateway (Paymob/Stripe) on the backend, add refund/cancellation policy, and add rate limiting/auth hardening review.
+8. **Firebase (optional for launch):** add `app/google-services.json` for FCM guardian alerts and live tracking (package `com.rafiq.app`).
+9. **iOS:** there is no iOS codebase yet. The backend API is already platform-agnostic; building for the App Store means a separate Swift/SwiftUI (or Kotlin Multiplatform/Flutter) client, Apple Developer Program ($99/yr), TestFlight, privacy nutrition labels, and App Review — plan it as its own project after the Android launch.
 
 ## Screens & Scripts
 
@@ -270,9 +313,11 @@ Password: demo1234
 |---|---|
 | `npm run dev` | Start backend (nodemon) |
 | `npm start` | Start backend (production) |
-| `npm run migrate` | Apply DB migrations |
-| `npm run seed` | Insert demo user + sample data |
+| `npm run migrate` | Apply all pending DB migrations (tracked in `schema_migrations`) |
+| `npm run seed` | Insert demo customer, admin, 8 assistants + sample data |
+| `npm test` | Backend unit tests (`node --test`) |
 | `./gradlew :app:assembleDebug` | Build debug APK |
+| `./gradlew :app:bundleRelease` | Build release AAB (signed when `keystore.properties` exists) |
 | `./gradlew :app:testDebugUnitTest` | Run unit tests |
 | `./gradlew :app:connectedDebugAndroidTest` | Run instrumentation tests (device required) |
 
@@ -296,11 +341,12 @@ Password: demo1234
 
 All checks pass on every build:
 
-- ✅ **Unit tests** (`app/src/test`): **39/39 pass** — `AccessibilityFallbackReplyTest.kt` (10/10: SOS, hospitals, medications, sign language, vision, identity, greetings, unknown input) + `LandmarkGestureClassifierTest.kt` (8/8: OK/Rock/L hand-landmark classification) + `AssistantRepositoryImplTest.kt` (6/6: matching engine, hour estimates, match explanations) + `BookingRecordMapperTest.kt` (4/4: booking-history persistence mapping, rating clamping) + `FallDetectionClassifierTest.kt` (11/11: impact/stagnation fall algorithm on the JVM).
-- ✅ **Lint** (`:app:lintDebug`) — passes. The camera permission is paired with a required-`false` `<uses-feature>` so the app installs & runs on devices without a camera.
+- ✅ **Unit tests** (`app/src/test`): **46/46 pass** — `AccessibilityFallbackReplyTest.kt` (10/10: SOS, hospitals, medications, sign language, vision, identity, greetings, unknown input) + `LandmarkGestureClassifierTest.kt` (8/8: OK/Rock/L hand-landmark classification) + `AssistantRepositoryImplTest.kt` (8/8: matching engine, hour estimates, match explanations, remote `/assistants/match` mapping, offline fallback to the demo pool) + `BookingRepositoryImplTest.kt` (5/5: server-priced booking creation, server error messages, network failure handling, offline demo assistant path, rating sync) + `BookingRecordMapperTest.kt` (4/4: booking-history persistence mapping, rating clamping) + `FallDetectionClassifierTest.kt` (11/11: impact/stagnation fall algorithm on the JVM).
+- ✅ **Lint** (`:app:lintDebug`) — the camera permission is paired with a required-`false` `<uses-feature>` so the app installs & runs on devices without a camera.
 - ✅ **Build** (`:app:assembleDebug`) — produces `app-debug.apk`.
+- ✅ **Release build** (`:app:bundleRelease`) — R8 minify + resource shrinking + `proguard-rules.pro` produce `app-release.aab` (unsigned until you add `keystore.properties`).
 - **Instrumented tests** (`app/src/androidTest`, device required) — `RafiqDatabaseDaoTest.kt` exercises Contact, Medication, Place, and ChatMessage Room DAOs against an in-memory database. Run with `./gradlew :app:connectedDebugAndroidTest`. On a Xiaomi/HyperOS device enable **Developer options → Install via USB**, otherwise installs are blocked with `INSTALL_FAILED_USER_RESTRICTED`.
-- ✅ **Backend** — migrates, seeds, and serves all REST + WebSocket endpoints against PostgreSQL (verified live: health, auth, scoreboard, places, contacts).
+- ✅ **Backend** — unit tests (`npm test`: 10/10 marketplace logic) pass; migrations (`001_initial`, `002_marketplace`) and seed apply cleanly to PostgreSQL; a live API smoke run against the seeded database passed 33 checks covering health, matching, booking pricing/commission, the full `requested → accepted → in_progress → completed` lifecycle, rating/reviews, assistant onboarding, admin approval/rejection, availability pausing, self-booking rejection, and admin stats.
 
 > **Runtime note:** SOS, sign-language recognition, the accessible map, and the intelligent AI reply engine all work **offline / without Firebase**. If Firebase isn't configured with your own `google-services.json`, the app degrades gracefully — SMS + Share/Call + Google-Maps SOS fallbacks still fire and the UI never crashes. The map loads **Carto Voyager (OSM data)** tiles with a real identifying User-Agent instead of `tile.openstreetmap.org`, which 403s demos under its tile usage policy.
 
@@ -308,20 +354,21 @@ All checks pass on every build:
 
 FCM push + Firebase location sync are **wired but dormant** until you drop a Firebase config in:
 
-1. Firebase console → add Android app (package `com.example.rafiq`) → download `google-services.json` into `app/`.
+1. Firebase console → add Android app (package `com.rafiq.app`) → download `google-services.json` into `app/`.
 2. The **google-services Gradle plugin is applied automatically the moment `app/google-services.json` exists** (build stays green without it), so just rebuild — token registration, push-to-alert (Guardian Mode ON), and the live-tracking cloud path light up.
-3. The **Google Maps demo key** is wired via `gradle-secrets.properties` (`MAPS_API_KEY=AIza...`; a fallback copy is baked into `app/build.gradle.kts`) and injected through the manifest placeholder `${MAPS_API_KEY}` — the Live Tracking screen renders Google Maps immediately.
+3. The **Google Maps key** is read from `gradle-secrets.properties` (`MAPS_API_KEY=AIza...`) and injected through the manifest placeholder `${MAPS_API_KEY}` — the Live Tracking screen renders Google Maps immediately. There is no hard-coded fallback; restrict the key to package `com.rafiq.app` + your signing certificate SHA-1 in Google Cloud Console.
 
 > **Google Pay** runs in `ENVIRONMENT_TEST` sandbox — test it on a real Android phone with Play services (the sheet never opens on an emulator). Prepare a Stripe test merchant + publishable key and swap them into `PaymentViewModel.kt` to receive a real payment token.
 
 ## Assistant Booking — Implementation Notes
 
 - **Domain:** `DisabilityNeed` (6 needs), `Assistant`, `BookingRequest` (+ `isRecurring`), `Booking`, `BookingRecord`, `MatchExplanation` in `domain/model`.
-- **Matching:** `AssistantRepositoryImpl` scores each assistant by how many selected needs their skills cover, then sorts by score → rating → distance; budget filter relaxes gracefully if nothing qualifies; `explainMatch()` returns a human-readable *why* for every recommendation.
-- **Estimates:** hours = distance/15 km (min 1), rounded to half-hours; cost = hours × hourly rate — shown before confirmation, on the confirmation screen, and itemized on the invoice.
+- **Matching (server-side):** `POST /api/assistants/match` on the backend is the source of truth (`backend/src/services/marketplace.js`): scores approved+available assistants by matched needs → rating → distance, relaxes the budget filter gracefully, and computes real distances from the customer's coordinates. The app sends the last known location (if permitted) and maps the response in `AssistantRepositoryImpl`. If the server is unreachable, the bundled 8-assistant demo pool keeps the app usable offline.
+- **Estimates (server-priced):** hours = distance/15 km (min 1), rounded to half-hours; cost = hours × hourly rate — computed by the server when the booking is created (`POST /api/bookings`), stored with commission (15%) and assistant payout, and shown before confirmation, on the confirmation screen, and on the invoice.
+- **Booking lifecycle (server):** `requested → accepted → in_progress → completed` (or `declined` / `cancelled` before the service starts); reviews are accepted only on completed bookings and update the assistant's rating. Admin approval gates who can be booked. Assistants from the offline demo pool (non-UUID ids) are saved on-device only; real bookings are created on the server first and cached in Room.
 - **History & ratings:** confirmed bookings persist via Room (`BookingRecordEntity` / `BookingRecordDao`, DB v3) in `booking_records`; `BookingHistoryScreen` lists them newest-first with live total spent, inline 1–5 star rating, delete, and a full invoice screen.
 - **Fall detection:** `FallDetectionClassifier` (pure Kotlin) flags falls as impact spike ≥ 2.8 g followed by samples near 1 g. **Wired end-to-end** via `FallSensorService` (foreground, accelerometer, rolling window) → 10s cancel window notification → shared `SosAlertSender` (SMS + Firebase). Both the manual SOS button and the sensor use the same alert path.
-- **Sample data:** 8 demo Cairo assistants (wheelchair, sign-language, vision, elderly, hearing, all-round) — replace with the live backend pool.
+- **Sample data:** the seed script creates 8 approved Cairo assistants with coordinates (wheelchair, sign-language, vision, elderly, hearing, all-round); real assistants onboard via `POST /api/assistants/apply` and are approved by an admin. See `backend/README.md` for the full marketplace API.
 
 ## Sign Language Recognition
 

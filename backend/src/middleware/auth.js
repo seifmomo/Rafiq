@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const db = require('../config/database');
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
@@ -20,16 +21,40 @@ function authenticateToken(req, res, next) {
   }
 }
 
+/**
+ * Guards a route by the user's role in the database (never trust a role claim
+ * in the token, so revocation/demotion takes effect immediately).
+ * Usage: router.get('/admin-only', authenticateToken, requireRole('admin'), handler)
+ */
+function requireRole(...roles) {
+  return async (req, res, next) => {
+    try {
+      const result = await db.query('SELECT role FROM users WHERE id = $1', [req.user.id]);
+      if (result.rows.length === 0) {
+        return res.status(401).json({ error: 'User not found' });
+      }
+      const role = result.rows[0].role || 'user';
+      if (!roles.includes(role)) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+      req.userRole = role;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
 function generateToken(user) {
   return jwt.sign(
-    { 
-      id: user.id, 
+    {
+      id: user.id,
       email: user.email,
-      isGuest: user.is_guest || false
+      isGuest: user.is_guest || false,
     },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '30d' }
   );
 }
 
-module.exports = { authenticateToken, generateToken };
+module.exports = { authenticateToken, requireRole, generateToken };

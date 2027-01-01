@@ -109,7 +109,8 @@ Anyone with an Android phone can download and install it for free.
 
 Alternative: create the release from a terminal in the repo root (no clicking):
 ```powershell
-gh release create v1.0.0 "app\build\outputs\apk\release\app-release.apk#RAFIQ-1.0.0.apk" --title "RAFIQ 1.0.0" --notes "Free Android release of RAFIQ."
+Copy-Item "app\build\outputs\apk\release\app-release.apk" "RAFIQ-1.0.0.apk"
+gh release create v1.0.0 "RAFIQ-1.0.0.apk" --title "RAFIQ 1.0.0" --notes "Free Android release of RAFIQ."
 ```
 
 On the phone: open the link in Chrome → tap `RAFIQ-1.0.0.apk` → **Download** →

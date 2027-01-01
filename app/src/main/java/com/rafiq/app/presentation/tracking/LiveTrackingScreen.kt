@@ -1,8 +1,12 @@
 package com.rafiq.app.presentation.tracking
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -28,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -57,13 +60,11 @@ import com.rafiq.app.ui.theme.Cyan
 import com.rafiq.app.ui.theme.ErrorRed
 import com.rafiq.app.ui.theme.OnSurfaceVariant
 import com.rafiq.app.ui.theme.SuccessGreen
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.MapView
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MarkerOptions
-
-private val CAIRO = LatLng(30.0444, 31.2357)
+import com.rafiq.app.util.CARTO_VOYAGER
+import com.rafiq.app.util.MAP_ATTRIBUTION
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,16 +74,42 @@ fun LiveTrackingScreen(
 ) {
     val marker by viewModel.marker.collectAsState()
     val sharing by viewModel.sharing.collectAsState()
-    val trackingEnabled by viewModel.trackingEnabled.collectAsState()
-    val firebaseConfigured by viewModel.firebaseConfigured.collectAsState()
+    val error by viewModel.error.collectAsState()
     val lastUpdateText by viewModel.lastUpdateText.collectAsState()
     val context = LocalContext.current
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) {
+            viewModel.startSharing()
+        }
+    }
+
+    val onStartClick: () -> Unit = {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (granted) {
+            viewModel.startSharing()
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
 
     Scaffold(
         topBar = {
             RafiqTopBar(
                 title = "Live Tracking",
-                subtitle = "Share & follow live location",
+                subtitle = "See your real-time position on the map",
                 onBack = { navController.popBackStack() }
             )
         }
@@ -98,35 +125,6 @@ fun LiveTrackingScreen(
                     .weight(1f)
             ) {
                 TrackingMapView(marker = marker)
-            }
-
-            if (!firebaseConfigured) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Firebase isn't configured on this build yet, so live tiles won't update. " +
-                                "Add google-services.json to enable cloud syncing.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
             }
 
             Card(
@@ -152,12 +150,12 @@ fun LiveTrackingScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (trackingEnabled && marker != null)
+                                text = if (marker != null)
                                     "Live position ${"%.5f".format(marker!!.first)}, ${"%.5f".format(marker!!.second)}"
-                                else if (trackingEnabled && marker == null)
-                                    "Enabled — waiting for the first ping…"
+                                else if (sharing)
+                                    "Waiting for the first location fix…"
                                 else
-                                    "Enable tracking to watch the live marker move",
+                                    "Start live tracking to see your position on the map",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OnSurfaceVariant
                             )
@@ -179,11 +177,20 @@ fun LiveTrackingScreen(
                         }
                     }
 
+                    error?.let { message ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     if (!sharing) {
                         Button(
-                            onClick = { viewModel.startSharing() },
+                            onClick = onStartClick,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),
@@ -195,17 +202,7 @@ fun LiveTrackingScreen(
                         ) {
                             Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Start sharing my location", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.enableTracking() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .padding(top = 4.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text("Track (read mode — show where my location pings land)")
+                            Text("Start live tracking", fontWeight = FontWeight.Bold)
                         }
                     } else {
                         Button(
@@ -221,10 +218,11 @@ fun LiveTrackingScreen(
                         ) {
                             Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Stop sharing my location", fontWeight = FontWeight.Bold)
+                            Text("Stop live tracking", fontWeight = FontWeight.Bold)
                         }
                         Text(
-                            text = "Your location is being published to Firebase every ~4s. Anyone with your user id can follow you on the map above.",
+                            text = "Your position is refreshed about every 4 seconds and stays on this device. " +
+                                "Use Share SOS on the SOS screen to send your location to a contact.",
                             style = MaterialTheme.typography.labelSmall,
                             color = OnSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp)
@@ -242,53 +240,21 @@ fun LiveTrackingScreen(
 private fun TrackingMapView(marker: Pair<Double, Double>?) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var mapView by remember { mutableStateOf<MapView?>(null) }
-    var googleMap by remember { mutableStateOf<GoogleMap?>(null) }
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_CREATE -> mapView?.onCreate(null)
-                Lifecycle.Event.ON_START -> mapView?.onStart()
                 Lifecycle.Event.ON_RESUME -> mapView?.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView?.onPause()
-                Lifecycle.Event.ON_STOP -> mapView?.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView?.onDestroy()
                 else -> {}
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            mapView?.onDestroy()
+            mapView?.onDetach()
             mapView = null
-            googleMap = null
         }
-    }
-
-    LaunchedEffect(mapView) {
-        val view = mapView ?: return@LaunchedEffect
-        view.getMapAsync { gmap ->
-            googleMap = gmap
-            gmap.uiSettings.isZoomControlsEnabled = true
-            gmap.uiSettings.isCompassEnabled = true
-            gmap.uiSettings.isMyLocationButtonEnabled = true
-            gmap.uiSettings.setAllGesturesEnabled(true)
-            gmap.moveCamera(CameraUpdateFactory.newLatLngZoom(CAIRO, 13f))
-        }
-    }
-
-    LaunchedEffect(googleMap, marker) {
-        val gmap = googleMap ?: return@LaunchedEffect
-        val position = marker ?: return@LaunchedEffect
-        gmap.clear()
-        gmap.addMarker(
-            MarkerOptions()
-                .position(LatLng(position.first, position.second))
-                .title("Live location")
-        )
-        gmap.animateCamera(
-            CameraUpdateFactory.newLatLngZoom(LatLng(position.first, position.second), 16f)
-        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -296,14 +262,32 @@ private fun TrackingMapView(marker: Pair<Double, Double>?) {
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 MapView(ctx).apply {
-                    onCreate(null)
+                    setTileSource(CARTO_VOYAGER)
+                    setMultiTouchControls(true)
+                    controller.setZoom(2.5)
+                    controller.setCenter(GeoPoint(20.0, 0.0))
                     mapView = this
                 }
+            },
+            update = { view ->
+                view.overlays.clear()
+                marker?.let { fix ->
+                    val point = GeoPoint(fix.first, fix.second)
+                    Marker(view).apply {
+                        position = point
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        title = "Your location"
+                        view.overlays.add(this)
+                    }
+                    view.controller.animateTo(point, 16.0, 600L)
+                }
+                view.invalidate()
             }
         )
 
+        // Attribution overlay (required by both OSM and CARTO)
         Text(
-            text = "Map data © Google",
+            text = MAP_ATTRIBUTION,
             color = Color.White,
             fontSize = 11.sp,
             modifier = Modifier

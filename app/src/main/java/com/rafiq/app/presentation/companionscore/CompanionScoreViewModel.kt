@@ -7,6 +7,7 @@ import com.rafiq.app.data.remote.api.ScoreboardApi
 import com.rafiq.app.data.remote.dto.LeaderboardEntryDto
 import com.rafiq.app.data.remote.dto.MyRankResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,10 @@ class CompanionScoreViewModel @Inject constructor(
     val error: StateFlow<String?> = _error.asStateFlow()
 
     init {
+        refresh()
+    }
+
+    fun refresh() {
         loadLeaderboard()
         loadMyRank()
     }
@@ -44,13 +49,18 @@ class CompanionScoreViewModel @Inject constructor(
     fun loadLeaderboard() {
         viewModelScope.launch {
             _isLoading.value = true
+            _error.value = null
             try {
                 val response = scoreboardApi.getLeaderboard(100, 0)
                 if (response.isSuccessful) {
                     _leaderboard.value = response.body()?.leaderboard ?: emptyList()
+                } else {
+                    _error.value = "Couldn't load the leaderboard (HTTP ${response.code()})."
                 }
-            } catch (e: Exception) {
-                _error.value = "Could not load leaderboard"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _error.value = "Couldn't reach RAFIQ servers. Check your connection and try again."
             }
             _isLoading.value = false
         }
@@ -63,7 +73,11 @@ class CompanionScoreViewModel @Inject constructor(
                 if (response.isSuccessful) {
                     _myRank.value = response.body()
                 }
-            } catch (_: Exception) {}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Rank is supplementary; the leaderboard tab still works without it.
+            }
         }
     }
 }

@@ -165,19 +165,6 @@ class BookingRepositoryImplTest {
     }
 
     @Test
-    fun saveBooking_offlineDemoAssistant_staysOnDevice() = runBlocking {
-        val dao = InMemoryBookingDao()
-        val api = FakeMarketplaceApi()
-        val repository = BookingRepositoryImpl(dao, api)
-
-        val saved = repository.saveBooking(booking("a1"))
-
-        assertEquals("RAFIQ-LOCAL", saved.id)
-        assertEquals(0, api.createCalls)
-        assertEquals(1, dao.rows.value.size)
-    }
-
-    @Test
     fun rateBooking_serverBooking_updatesLocalAndCallsServer() = runBlocking {
         val dao = InMemoryBookingDao()
         dao.insert(

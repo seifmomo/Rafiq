@@ -7,6 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rafiq.app.data.local.EquippedPlaceEntity
 import com.rafiq.app.data.local.UserPreferences
+import com.rafiq.app.data.remote.api.ScoreboardApi
+import com.rafiq.app.data.remote.dto.AddPointsRequest
+import com.rafiq.app.data.remote.dto.ScoreActions
 import com.rafiq.app.domain.repository.PlaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,7 +26,8 @@ import javax.inject.Inject
 class AddPlaceViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val placeRepository: PlaceRepository,
-    private val userPreferences: UserPreferences
+    private val userPreferences: UserPreferences,
+    private val scoreboardApi: ScoreboardApi
 ) : ViewModel() {
 
     val totalPoints: StateFlow<Int> = userPreferences.totalPoints
@@ -57,6 +61,7 @@ class AddPlaceViewModel @Inject constructor(
                 )
                 placeRepository.insertPlace(newPlace)
                 userPreferences.addPoints(50)
+                reportScore(ScoreActions.ADD_PLACE)
                 _saveState.value = SaveState.Success(
                     locationCaptured = location.first != 0.0 || location.second != 0.0
                 )
@@ -70,6 +75,13 @@ class AddPlaceViewModel @Inject constructor(
 
     fun resetSaveState() {
         _saveState.value = SaveState.Idle
+    }
+
+    /** Mirrors locally awarded points to the server leaderboard without blocking the UI. */
+    private fun reportScore(action: String) {
+        viewModelScope.launch {
+            runCatching { scoreboardApi.addPoints(AddPointsRequest(action)) }
+        }
     }
 
     @SuppressLint("MissingPermission")

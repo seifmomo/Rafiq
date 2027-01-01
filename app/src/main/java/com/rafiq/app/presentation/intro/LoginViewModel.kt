@@ -77,10 +77,11 @@ class LoginViewModel @Inject constructor(
     fun continueAsGuest(onSuccess: () -> Unit) {
         viewModelScope.launch {
             _isLoading.value = true
+            _error.value = null
 
             when (val result = authRepository.guestLogin()) {
                 is AuthRepository.Result.Success -> onSuccess()
-                is AuthRepository.Result.Error -> onSuccess() // Still proceed even if guest fails
+                is AuthRepository.Result.Error -> _error.value = result.message
             }
 
             _isLoading.value = false

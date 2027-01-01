@@ -98,7 +98,7 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
                 FeatureItem(
                     icon = Icons.Default.LocationOn,
                     title = "Interactive Map",
-                    description = "Animated mock map with pulse location marker and nearby places list."
+                    description = "OpenStreetMap view with your saved accessible places and one-tap directions."
                 )
                 FeatureItem(
                     icon = Icons.Default.FitnessCenter,

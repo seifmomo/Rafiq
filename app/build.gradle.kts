@@ -8,12 +8,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Enable the Firebase google-services plugin only once google-services.json is
-// present, so the build stays green before the user drops the file in.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
 /**
  * Reads a secret from (in order): gradle-secrets.properties (git-ignored),
  * a Gradle project property (-PNAME=value / ~/.gradle/gradle.properties),
@@ -34,15 +28,6 @@ fun secret(name: String, defaultValue: String = ""): String {
         ?: defaultValue
 }
 
-fun wsUrlFor(apiBaseUrl: String): String {
-    val root = apiBaseUrl.trimEnd('/').removeSuffix("/api").trimEnd('/')
-    return when {
-        root.startsWith("https://") -> "wss://" + root.removePrefix("https://") + "/ws"
-        root.startsWith("http://") -> "ws://" + root.removePrefix("http://") + "/ws"
-        else -> "$root/ws"
-    }
-}
-
 // Release signing material lives outside version control (keystore.properties is git-ignored).
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -53,17 +38,8 @@ val keystoreProperties = Properties().apply {
 val hasReleaseKeystore = keystorePropertiesFile.exists() &&
     keystoreProperties.getProperty("storeFile")?.isNotBlank() == true
 
-val geminiApiKey: String = secret("GEMINI_API_KEY", "YOUR_API_KEY_HERE")
-val openAiApiKey: String = secret("OPENAI_API_KEY", "")
-val openAiBaseUrl: String = secret("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
-val openAiModel: String = secret("OPENAI_MODEL", "gpt-3.5-turbo")
-val geminiBaseUrl: String = secret(
-    "GEMINI_BASE_URL",
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-)
-val geminiModel: String = secret("GEMINI_MODEL", "gemini-2.5-flash")
-// No hard-coded fallback key: a key committed to source control must be treated as leaked.
-val mapsApiKey: String = secret("MAPS_API_KEY", "")
+// AI provider keys live only on the backend (see backend/.env.example). Nothing
+// secret is compiled into the APK.
 
 // Backend endpoints. Debug defaults to the Android emulator host loopback (10.0.2.2);
 // on a physical device set RAFIQ_DEBUG_API_BASE_URL in gradle-secrets.properties to
@@ -83,16 +59,6 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
-
-        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
-        buildConfigField("String", "OPENAI_API_KEY", "\"$openAiApiKey\"")
-        buildConfigField("String", "OPENAI_BASE_URL", "\"$openAiBaseUrl\"")
-        buildConfigField("String", "OPENAI_MODEL", "\"$openAiModel\"")
-        buildConfigField("String", "GEMINI_BASE_URL", "\"$geminiBaseUrl\"")
-        buildConfigField("String", "GEMINI_MODEL", "\"$geminiModel\"")
-        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
 
     signingConfigs {
@@ -118,12 +84,10 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
-            buildConfigField("String", "WS_URL", "\"${wsUrlFor(releaseApiBaseUrl)}\"")
             buildConfigField("boolean", "IS_DEBUG_BUILD", "false")
         }
         debug {
             buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
-            buildConfigField("String", "WS_URL", "\"${wsUrlFor(debugApiBaseUrl)}\"")
             buildConfigField("boolean", "IS_DEBUG_BUILD", "true")
         }
     }
@@ -174,14 +138,10 @@ dependencies {
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Location
     implementation("com.google.android.gms:play-services-location:21.3.0")
-
-    // Firebase
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.database)
-    implementation(libs.firebase.messaging)
 
     // MediaPipe Gesture Recognizer
     implementation(libs.mediapipe.tasks.vision)
@@ -194,12 +154,6 @@ dependencies {
 
     // osmdroid (OpenStreetMap — no API key required)
     implementation(libs.osmdroid.android)
-
-    // Google Maps SDK — live tracking (key from gradle-secrets.properties / -PMAPS_API_KEY)
-    implementation(libs.play.services.maps)
-
-    // Google Pay — sandbox payment scaffold
-    implementation(libs.play.services.wallet)
 
     // Retrofit + OkHttp
     implementation("com.squareup.retrofit2:retrofit:2.11.0")

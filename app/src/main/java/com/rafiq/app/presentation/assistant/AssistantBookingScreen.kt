@@ -158,7 +158,9 @@ fun AssistantBookingScreen(
                             assistants = state.assistants,
                             explanations = state.explanations,
                             searching = state.searching,
-                            onSelect = viewModel::selectAssistant
+                            error = state.error,
+                            onSelect = viewModel::selectAssistant,
+                            onRetry = { viewModel.findAssistants() }
                         )
                     }
 
@@ -558,7 +560,9 @@ private fun ResultsStep(
     assistants: List<Assistant>,
     explanations: Map<String, MatchExplanation>,
     searching: Boolean,
-    onSelect: (Assistant) -> Unit
+    error: String?,
+    onSelect: (Assistant) -> Unit,
+    onRetry: () -> Unit
 ) {
     if (searching) {
         Box(
@@ -566,6 +570,46 @@ private fun ResultsStep(
             contentAlignment = Alignment.Center
         ) {
             CircularProgressIndicator(color = VividBlue)
+        }
+        return
+    }
+
+    if (error != null && assistants.isEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = Outline
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Couldn't load assistants",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = OnSurface
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = OnSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = onRetry,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = VividBlue)
+            ) {
+                Text("Try again", fontWeight = FontWeight.Bold)
+            }
         }
         return
     }

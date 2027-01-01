@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -21,26 +20,27 @@ import com.rafiq.app.presentation.navigation.RafiqNavigation
 import com.rafiq.app.presentation.navigation.Screen
 import com.rafiq.app.ui.theme.RAFIQTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject
+    lateinit var userPreferences: UserPreferences
+
+    @Inject
+    lateinit var tokenManager: TokenManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val userPreferences = UserPreferences(applicationContext)
-        val tokenManager = TokenManager(applicationContext)
 
         setContent {
             val darkThemePref by userPreferences.darkTheme.collectAsState(initial = "system")
             val fontSizePref by userPreferences.fontSize.collectAsState(initial = "normal")
             val fontFamilyPref by userPreferences.fontFamily.collectAsState(initial = "default")
-            val introCompleted by userPreferences.introCompleted.collectAsState(initial = false)
+            val introCompleted by userPreferences.introCompleted.collectAsState(initial = null)
             val token by tokenManager.getToken.collectAsState(initial = null)
-
-            LaunchedEffect(Unit) {
-                userPreferences.setLoggedIn(false)
-            }
 
             val useDarkTheme = when (darkThemePref) {
                 "dark" -> true
@@ -48,10 +48,12 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
+            val tokenValue = token
+            val introValue = introCompleted
             val startDestination = when {
-                token == null -> null
-                token?.isEmpty() == true -> Screen.Login.route
-                !introCompleted -> Screen.Intro.route
+                tokenValue == null || introValue == null -> null
+                tokenValue.isEmpty() -> Screen.Login.route
+                !introValue -> Screen.Intro.route
                 else -> Screen.Home.route
             }
 

@@ -13,4 +13,7 @@ interface ScoreboardApi {
 
     @GET("scoreboard/my-rank")
     suspend fun getMyRank(): Response<MyRankResponse>
+
+    @POST("scoreboard/points")
+    suspend fun addPoints(@Body request: AddPointsRequest): Response<AddPointsResponse>
 }

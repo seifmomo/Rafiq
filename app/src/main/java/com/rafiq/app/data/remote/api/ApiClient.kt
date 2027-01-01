@@ -61,4 +61,8 @@ object ApiClient {
     @Singleton
     fun provideMarketplaceApi(retrofit: Retrofit): MarketplaceApi =
         retrofit.create(MarketplaceApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideAiApi(retrofit: Retrofit): AiApi = retrofit.create(AiApi::class.java)
 }

@@ -14,7 +14,10 @@ import com.rafiq.app.data.local.ChatMessageDao
 import com.rafiq.app.data.local.UserPreferences
 import com.rafiq.app.data.remote.AiManager
 import com.rafiq.app.data.remote.api.ChatApi
+import com.rafiq.app.data.remote.api.ScoreboardApi
+import com.rafiq.app.data.remote.dto.AddPointsRequest
 import com.rafiq.app.data.remote.dto.CreateMessageRequest
+import com.rafiq.app.data.remote.dto.ScoreActions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +34,8 @@ class VoiceViewModel @Inject constructor(
     private val aiManager: AiManager,
     private val userPreferences: UserPreferences,
     private val chatMessageDao: ChatMessageDao,
-    private val chatApi: ChatApi
+    private val chatApi: ChatApi,
+    private val scoreboardApi: ScoreboardApi
 ) : ViewModel() {
 
     private val _spokenText = MutableStateFlow("Tap the mic to start speaking...")
@@ -85,6 +89,7 @@ class VoiceViewModel @Inject constructor(
                     val aiResponse = aiManager.processVoiceCommand(spoken)
                     ttsManager.speak(aiResponse)
                     userPreferences.addPoints(15)
+                    reportScore(ScoreActions.VOICE_COMMAND)
                     persistConversation(spoken, aiResponse)
                 }
             }
@@ -138,6 +143,13 @@ class VoiceViewModel @Inject constructor(
             _isListening.value = false
             speechRecognizer?.destroy()
             speechRecognizer = null
+        }
+    }
+
+    /** Mirrors locally awarded points to the server leaderboard without blocking the UI. */
+    private fun reportScore(action: String) {
+        viewModelScope.launch {
+            runCatching { scoreboardApi.addPoints(AddPointsRequest(action)) }
         }
     }
 

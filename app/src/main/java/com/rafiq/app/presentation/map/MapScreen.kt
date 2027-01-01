@@ -43,33 +43,14 @@ import androidx.navigation.NavController
 import com.rafiq.app.data.local.EquippedPlaceEntity
 import com.rafiq.app.presentation.navigation.Screen
 import com.rafiq.app.ui.components.RafiqTopBar
-import org.osmdroid.tileprovider.tilesource.XYTileSource
+import com.rafiq.app.util.CARTO_VOYAGER
+import com.rafiq.app.util.MAP_ATTRIBUTION
+import com.rafiq.app.util.MAP_USER_AGENT
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-private val CAIRO = GeoPoint(30.0444, 31.2357)
-
-private const val TILE_USER_AGENT =
-    "RAFIQ-Android/1.0 (accessibility companion for people with disabilities; contact: rafiq.app.demo@gmail.com)"
-
-/**
- * Carto Voyager basemap (OpenStreetMap data served from a CDN).
- * We use this instead of tile.openstreetmap.org because OSM's volunteer-run tile
- * server enforces a strict usage policy and 403s many demo User-Agents.
- */
-private val CARTO_VOYAGER = XYTileSource(
-    "CartoVoyager", 0, 19, 256, ".png",
-    arrayOf(
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-        "https://c.basemaps.cartocdn.com/rastertiles/voyager/",
-        "https://d.basemaps.cartocdn.com/rastertiles/voyager/"
-    ),
-    "© OpenStreetMap contributors © CARTO"
-)
 
 /** Probes the tile server; returns true when the app is being HTTP-403-blocked. */
 private suspend fun isTilesBlocked(): Boolean = withContext(Dispatchers.IO) {
@@ -80,7 +61,7 @@ private suspend fun isTilesBlocked(): Boolean = withContext(Dispatchers.IO) {
             .build()
         val request = okhttp3.Request.Builder()
             .url("https://a.basemaps.cartocdn.com/rastertiles/voyager/0/0/0.png")
-            .header("User-Agent", TILE_USER_AGENT)
+            .header("User-Agent", MAP_USER_AGENT)
             .build()
         client.newCall(request).execute().use { it.code == 403 || it.code == 401 }
     } catch (_: Exception) {
@@ -350,7 +331,7 @@ private fun LiveMapView(places: List<EquippedPlaceEntity>) {
             .fillMaxWidth()
             .height(300.dp)
             .clip(RoundedCornerShape(16.dp))
-            .semantics { contentDescription = "Real map of Cairo showing nearby equipped places" }
+            .semantics { contentDescription = "Map showing your saved accessible places" }
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -358,37 +339,29 @@ private fun LiveMapView(places: List<EquippedPlaceEntity>) {
                 MapView(ctx).apply {
                     setTileSource(CARTO_VOYAGER)
                     setMultiTouchControls(true)
-                    controller.setZoom(14.0)
-                    controller.setCenter(CAIRO)
+                    controller.setZoom(2.5)
+                    controller.setCenter(GeoPoint(20.0, 0.0))
                     mapView = this
                 }
             },
             update = { view ->
                 view.overlays.clear()
 
-                if (places.isEmpty()) {
+                places.forEach { place ->
                     Marker(view).apply {
-                        position = CAIRO
+                        position = GeoPoint(place.latitude, place.longitude)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                        title = "Cairo"
-                        snippet = "You are viewing Cairo"
+                        title = place.name
+                        val features = buildList {
+                            if (place.isWheelchairAccessible) add("Wheelchair accessible")
+                            if (place.hasSignLanguageSupport) add("Sign language support")
+                            if (place.hasBrailleSignage) add("Braille signage")
+                        }
+                        snippet = features.joinToString(", ").ifBlank { place.description.ifBlank { "Equipped place" } }
                         view.overlays.add(this)
                     }
-                } else {
-                    places.forEach { place ->
-                        Marker(view).apply {
-                            position = GeoPoint(place.latitude, place.longitude)
-                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                            title = place.name
-                            val features = buildList {
-                                if (place.isWheelchairAccessible) add("Wheelchair accessible")
-                                if (place.hasSignLanguageSupport) add("Sign language support")
-                                if (place.hasBrailleSignage) add("Braille signage")
-                            }
-                            snippet = features.joinToString(", ").ifBlank { place.description.ifBlank { "Equipped place" } }
-                            view.overlays.add(this)
-                        }
-                    }
+                }
+                if (places.isNotEmpty()) {
                     view.controller.animateTo(GeoPoint(places.first().latitude, places.first().longitude), 13.0, 800L)
                 }
                 view.invalidate()
@@ -397,7 +370,7 @@ private fun LiveMapView(places: List<EquippedPlaceEntity>) {
 
         // Attribution overlay (required by both OSM and CARTO)
         Text(
-            text = "© OpenStreetMap contributors © CARTO",
+            text = MAP_ATTRIBUTION,
             color = Color.White,
             fontSize = 11.sp,
             modifier = Modifier

@@ -40,7 +40,7 @@ class SosViewModel @Inject constructor(
     val lastLocationUrl: StateFlow<String?> = _lastLocationUrl.asStateFlow()
 
     val emergencyContact: StateFlow<String> = userPreferences.emergencyContact
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "+1234567890")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     private var countdownJob: Job? = null
 

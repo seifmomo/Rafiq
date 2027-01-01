@@ -12,6 +12,7 @@ import com.rafiq.app.domain.model.MatchExplanation
 import com.rafiq.app.domain.repository.AssistantRepository
 import com.rafiq.app.domain.repository.BookingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -125,18 +126,34 @@ class AssistantBookingViewModel @Inject constructor(
         viewModelScope.launch {
             val location = locationProvider.lastKnownLocation()
             val request = state.toRequest(location?.first, location?.second)
-            val results = runCatching { assistantRepository.findAssistants(request) }
-                .getOrElse { emptyList() }
-            val explanations = results.associateWith { assistantRepository.explainMatch(it, request) }
-            _uiState.update {
-                it.copy(
-                    assistants = results,
-                    explanations = explanations.entries.associate { (a, e) -> a.id to e },
-                    latitude = location?.first,
-                    longitude = location?.second,
-                    searching = false,
-                    step = AssistantBookingSteps.RESULTS
-                )
+            try {
+                val results = assistantRepository.findAssistants(request)
+                val explanations = results.associateWith { assistantRepository.explainMatch(it, request) }
+                _uiState.update {
+                    it.copy(
+                        assistants = results,
+                        explanations = explanations.entries.associate { (a, e) -> a.id to e },
+                        latitude = location?.first,
+                        longitude = location?.second,
+                        searching = false,
+                        error = null,
+                        step = AssistantBookingSteps.RESULTS
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        assistants = emptyList(),
+                        explanations = emptyMap(),
+                        latitude = location?.first,
+                        longitude = location?.second,
+                        searching = false,
+                        error = e.message ?: "Couldn't load assistants. Please try again.",
+                        step = AssistantBookingSteps.RESULTS
+                    )
+                }
             }
         }
     }

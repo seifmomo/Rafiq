@@ -41,7 +41,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.LocalHospital
@@ -160,8 +159,6 @@ fun HomeScreen(
         else -> "Good evening"
     }
 
-    val guardianMode by userPreferences.guardianMode.collectAsState(initial = false)
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -172,7 +169,7 @@ fun HomeScreen(
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
         ) {
-            HeroHeader(greeting = greeting, points = totalPoints, guardianMode = guardianMode, onPointsClick = {
+            HeroHeader(greeting = greeting, points = totalPoints, onPointsClick = {
                 HapticFeedback.lightClick(context); navController.navigate(Screen.CompanionScore.route)
             })
 
@@ -233,14 +230,6 @@ fun HomeScreen(
             )
 
             FeatureCategory(
-                title = "Trust & Payments",
-                items = listOf(
-                    FeatureItem("Google Pay", "Pay securely", Icons.Default.CreditCard, SuccessGreen, Screen.Payment.route)
-                ),
-                onNavigate = { route -> HapticFeedback.lightClick(context); navController.navigate(route) }
-            )
-
-            FeatureCategory(
                 title = "Learning & Training",
                 items = listOf(
                     FeatureItem("Learn & Exercise", "Brain training", Icons.Default.School, SuccessGreen, Screen.Learning.route),
@@ -262,7 +251,6 @@ fun HomeScreen(
 private fun HeroHeader(
     greeting: String,
     points: Int,
-    guardianMode: Boolean,
     onPointsClick: () -> Unit
 ) {
     Box(
@@ -370,22 +358,6 @@ private fun HeroHeader(
                 )
             }
 
-            if (guardianMode) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SuccessGreen.copy(alpha = 0.15f))
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "Guardian Mode Active",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = SuccessGreen
-                    )
-                }
-            }
         }
     }
 }

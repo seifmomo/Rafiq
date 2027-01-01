@@ -6,7 +6,10 @@ import com.rafiq.app.data.local.ChatMessage
 import com.rafiq.app.data.local.ChatMessageDao
 import com.rafiq.app.data.local.UserPreferences
 import com.rafiq.app.data.remote.api.ChatApi
+import com.rafiq.app.data.remote.api.ScoreboardApi
+import com.rafiq.app.data.remote.dto.AddPointsRequest
 import com.rafiq.app.data.remote.dto.CreateMessageRequest
+import com.rafiq.app.data.remote.dto.ScoreActions
 import com.rafiq.app.data.remote.AiManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +26,8 @@ class ChatViewModel @Inject constructor(
     private val chatMessageDao: ChatMessageDao,
     private val aiManager: AiManager,
     private val userPreferences: UserPreferences,
-    private val chatApi: ChatApi
+    private val chatApi: ChatApi,
+    private val scoreboardApi: ScoreboardApi
 ) : ViewModel() {
 
     val messages: StateFlow<List<ChatMessage>> = chatMessageDao.getAllMessages()
@@ -55,6 +59,7 @@ class ChatViewModel @Inject constructor(
             syncToCloud(msgId, text, "user", timestamp)
 
             userPreferences.addPoints(10)
+            reportScore(ScoreActions.CHAT_MESSAGE)
 
             _isTyping.value = true
             val aiResponse = try {
@@ -86,6 +91,13 @@ class ChatViewModel @Inject constructor(
             ids.forEach { id ->
                 launch { runCatching { chatApi.deleteMessage(id) } }
             }
+        }
+    }
+
+    /** Mirrors locally awarded points to the server leaderboard without blocking the UI. */
+    private fun reportScore(action: String) {
+        viewModelScope.launch {
+            runCatching { scoreboardApi.addPoints(AddPointsRequest(action)) }
         }
     }
 

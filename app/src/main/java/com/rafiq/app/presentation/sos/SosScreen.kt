@@ -82,7 +82,6 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.rafiq.app.ui.components.RafiqTopBar
-import com.rafiq.app.data.local.UserPreferences
 import com.rafiq.app.ui.theme.ErrorRed
 import com.rafiq.app.ui.theme.ErrorRedBright
 import com.rafiq.app.ui.theme.NeonOrange
@@ -102,8 +101,6 @@ fun SosScreen(
     val lastLocationUrl by viewModel.lastLocationUrl.collectAsState()
 
     val context = LocalContext.current
-    val userPreferences = remember { UserPreferences(context) }
-    val guardianMode by userPreferences.guardianMode.collectAsState(initial = false)
 
     var hasSmsPermission by remember {
         mutableStateOf(
@@ -333,7 +330,7 @@ fun SosScreen(
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
                                 )
-                                if (emergencyContact.isNotBlank() && emergencyContact != "+1234567890") {
+                                if (emergencyContact.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -353,14 +350,6 @@ fun SosScreen(
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
-                                }
-                                if (guardianMode) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Guardian broadcast also sent",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.5f)
-                                    )
                                 }
                             }
                         }
@@ -414,8 +403,8 @@ fun SosScreen(
                         OutlinedButton(
                             onClick = {
                                 val phoneNumber = emergencyContact
-                                    .takeIf { it.isNotBlank() && it != "+1234567890" }
-                                    ?: "911"
+                                    .takeIf { it.isNotBlank() }
+                                    ?: "112"
                                 context.startActivity(
                                     Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber"))
                                 )
@@ -558,7 +547,7 @@ fun SosScreen(
                                     textAlign = TextAlign.Center
                                 )
 
-                                if (emergencyContact.isNotBlank() && emergencyContact != "+1234567890") {
+                                if (emergencyContact.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Card(
                                         colors = CardDefaults.cardColors(
@@ -587,26 +576,6 @@ fun SosScreen(
                                     }
                                 }
 
-                                if (guardianMode) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Person,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "Guardian Mode Active - Broadcast will be sent",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }

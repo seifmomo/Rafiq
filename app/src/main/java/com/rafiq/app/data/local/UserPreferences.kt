@@ -31,7 +31,6 @@ class UserPreferences @Inject constructor(
         val SPEECH_RATE = floatPreferencesKey("speech_rate")
         val INTRO_COMPLETED = booleanPreferencesKey("intro_completed")
         val WHATS_NEW_VERSION = intPreferencesKey("whats_new_version")
-        val GUARDIAN_MODE = booleanPreferencesKey("guardian_mode")
         val IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
     }
 
@@ -44,7 +43,7 @@ class UserPreferences @Inject constructor(
     }
 
     val emergencyContact: Flow<String> = context.userPrefsStore.data.map { prefs ->
-        prefs[Keys.EMERGENCY_CONTACT] ?: "+1234567890"
+        prefs[Keys.EMERGENCY_CONTACT] ?: ""
     }
 
     val totalPoints: Flow<Int> = context.userPrefsStore.data.map { prefs ->
@@ -69,10 +68,6 @@ class UserPreferences @Inject constructor(
 
     val speechRate: Flow<Float> = context.userPrefsStore.data.map { prefs ->
         prefs[Keys.SPEECH_RATE] ?: 1.0f
-    }
-
-    val guardianMode: Flow<Boolean> = context.userPrefsStore.data.map { prefs ->
-        prefs[Keys.GUARDIAN_MODE] ?: false
     }
 
     val isLoggedIn: Flow<Boolean> = context.userPrefsStore.data.map { prefs ->
@@ -131,12 +126,6 @@ class UserPreferences @Inject constructor(
     suspend fun setWhatsNewVersion(version: Int) {
         context.userPrefsStore.edit { prefs ->
             prefs[Keys.WHATS_NEW_VERSION] = version
-        }
-    }
-
-    suspend fun setGuardianMode(enabled: Boolean) {
-        context.userPrefsStore.edit { prefs ->
-            prefs[Keys.GUARDIAN_MODE] = enabled
         }
     }
 

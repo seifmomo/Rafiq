@@ -4,8 +4,9 @@ const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { pool } = require('../src/config/database');
 
-// Demo assistant pool (Cairo coordinates). Real supply onboards through
-// POST /api/assistants/apply and is approved from the admin routes.
+// Starter assistant supply (Cairo coordinates) so a fresh install has a
+// browsable marketplace. Real supply onboards through POST /api/assistants/apply
+// and is approved from the admin routes.
 const DEMO_ASSISTANTS = [
   {
     email: 'assistant1@rafiq.app', displayName: 'Hassan Abdo', specialization: 'Mobility Support',
@@ -60,35 +61,11 @@ async function seedDemoUser(client) {
   const passwordHash = await bcrypt.hash('demo1234', 12);
   await client.query(
     `INSERT INTO users (id, email, password_hash, display_name, disability_type, emergency_contact)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [userId, 'demo@rafiq.app', passwordHash, 'Demo User', 'Mobility impaired', '+1234567890']
+     VALUES ($1, $2, $3, $4, $5, '')`,
+    [userId, 'demo@rafiq.app', passwordHash, 'Demo User', 'Mobility impaired']
   );
 
-  await client.query(
-    `INSERT INTO places (id, user_id, name, description, latitude, longitude,
-      is_wheelchair_accessible, has_sign_language_support, has_braille_signage, is_public)
-     VALUES ($1, $2, $3, $4, $5, $6, true, true, true, true)`,
-    [uuidv4(), userId, 'Central Library', 'Wheelchair ramp and braille signage available', 24.7136, 46.6753]
-  );
-
-  await client.query(
-    `INSERT INTO places (id, user_id, name, description, latitude, longitude,
-      is_wheelchair_accessible, has_sign_language_support, has_braille_signage, is_public)
-     VALUES ($1, $2, $3, $4, $5, $6, false, true, false, true)`,
-    [uuidv4(), userId, 'City Mall', 'Sign language interpreters available at help desks', 24.7356, 46.6853]
-  );
-
-  await client.query(
-    `INSERT INTO contacts (id, user_id, name, phone_number) VALUES ($1, $2, $3, $4)`,
-    [uuidv4(), userId, 'Emergency Service', '+1999']
-  );
-
-  await client.query(
-    `INSERT INTO medications (id, user_id, name, dosage, time) VALUES ($1, $2, $3, $4, $5)`,
-    [uuidv4(), userId, 'Vitamin D', '5000 IU', '08:00']
-  );
-
-  console.log('Seeded demo user and sample data.');
+  console.log('Seeded demo user (demo@rafiq.app).');
 }
 
 async function seedAdmin(client) {

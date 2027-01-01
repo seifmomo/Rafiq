@@ -30,11 +30,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Real fall-to-SOS wiring. A foreground foreground service listens to the
- * accelerometer, feeds [FallDetectionClassifier] a rolling window of samples and,
- * on a confirmed fall, shows a 10-second notification with a "cancel" action.
- * If nobody cancels, it pushes the exact same SOS the manual button sends
- * (SMS + Firebase) via [SosAlertSender].
+ * Real fall-to-SOS wiring. A foreground service listens to the accelerometer,
+ * feeds [FallDetectionClassifier] a rolling window of samples and, on a confirmed
+ * fall, shows a 10-second notification with a "cancel" action. If nobody cancels,
+ * it sends the exact same SOS the manual button sends (an SMS to the saved
+ * emergency contact) via [SosAlertSender].
  */
 @AndroidEntryPoint
 class FallSensorService : Service(), SensorEventListener {

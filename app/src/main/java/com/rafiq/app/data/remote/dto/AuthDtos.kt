@@ -29,7 +29,6 @@ data class UserDto(
     @SerializedName("disability_type") val disabilityType: String?,
     @SerializedName("disability_other") val disabilityOther: String?,
     @SerializedName("emergency_contact") val emergencyContact: String?,
-    @SerializedName("guardian_mode") val guardianMode: Boolean?,
     @SerializedName("language") val language: String?,
     @SerializedName("dark_theme") val darkTheme: String?,
     @SerializedName("font_size") val fontSize: String?,
@@ -56,10 +55,6 @@ data class UpdateProfileRequest(
 data class PasswordChangeRequest(
     @SerializedName("currentPassword") val currentPassword: String,
     @SerializedName("newPassword") val newPassword: String
-)
-
-data class GuardianModeRequest(
-    @SerializedName("enabled") val enabled: Boolean
 )
 
 data class StatusResponse(

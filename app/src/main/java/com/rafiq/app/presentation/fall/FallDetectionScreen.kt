@@ -178,8 +178,7 @@ fun FallDetectionScreen(navController: NavController) {
                         text = "The phone's accelerometer watches for a hard impact followed by stillness " +
                             "(the classic fall signature). When one is detected you get a loud 10-second " +
                             "countdown notification. Tap \"It's OK\" if you are fine, otherwise the app sends " +
-                            "an SOS text with your live location to your emergency contact and mirrors it " +
-                            "to Firebase so a guardian sees it.\n\n" +
+                            "an SOS text with your live location to your emergency contact.\n\n" +
                             "This runs as a background service and stays on until you switch it off.",
                         style = MaterialTheme.typography.bodySmall,
                         color = OnSurfaceVariant

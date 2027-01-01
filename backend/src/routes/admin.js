@@ -64,15 +64,6 @@ function reviewAction(status, verified) {
           profile.user_id,
         ]);
       }
-      await db.query(
-        `INSERT INTO activity_log (user_id, activity_type, description, metadata)
-         VALUES ($1, 'admin_assistant_review', $2, $3)`,
-        [
-          profile.user_id,
-          `Assistant profile ${status}`,
-          JSON.stringify({ assistantId: profile.id, status, reviewedBy: req.user.id }),
-        ]
-      );
       res.json({ assistant: assistantJson(profile) });
     } catch (error) {
       next(error);

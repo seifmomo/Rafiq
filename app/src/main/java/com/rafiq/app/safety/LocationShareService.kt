@@ -9,8 +9,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * Foreground service that keeps [LocationRelay] publishing the user's location
- * even while the app is backgrounded, so a guardian can follow the person live.
+ * Foreground service that keeps [LocationRelay] refreshing the device's location
+ * while live tracking is active, even when the app is backgrounded. The live map
+ * reads these on-device fixes.
  */
 @AndroidEntryPoint
 class LocationShareService : Service() {
@@ -23,12 +24,12 @@ class LocationShareService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         RafiqChannels.ensure(
             this, RafiqChannels.LIVE_LOCATION,
-            "Live location sharing", "Publishes live location so guardians can follow you"
+            "Live location", "Keeps your location updated for the in-app live map"
         )
         val notification = NotificationCompat.Builder(this, RafiqChannels.LIVE_LOCATION)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Live location sharing")
-            .setContentText("Your location is being shared with your guardian")
+            .setContentTitle("Live location is on")
+            .setContentText("RAFIQ is keeping your location current for the live map")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()

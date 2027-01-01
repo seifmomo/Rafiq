@@ -40,13 +40,13 @@ import com.rafiq.app.presentation.intro.LoginScreen
 import com.rafiq.app.presentation.learning.LearningScreen
 import com.rafiq.app.presentation.map.MapScreen
 import com.rafiq.app.presentation.medication.MedicationScreen
-import com.rafiq.app.presentation.payment.PaymentScreen
 import com.rafiq.app.presentation.settings.SettingsScreen
 import com.rafiq.app.presentation.sos.SosScreen
 import com.rafiq.app.presentation.signlanguage.SignLanguageScreen
 import com.rafiq.app.presentation.tracking.LiveTrackingScreen
 import com.rafiq.app.presentation.voice.VoiceScreen
 import com.rafiq.app.ui.components.RafiqBottomNavBar
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 sealed class Screen(val route: String) {
@@ -73,7 +73,6 @@ sealed class Screen(val route: String) {
     }
     object FallDetection : Screen("fall_detection_screen")
     object LiveTracking : Screen("live_tracking_screen")
-    object Payment : Screen("payment_screen")
 }
 
 private val bottomBarRoutes = setOf(
@@ -121,10 +120,17 @@ fun RafiqNavigation(
             popExitTransition = { slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(220)) }
         ) {
             composable(Screen.Login.route) {
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                val userPreferences = remember { UserPreferences(context) }
                 LoginScreen(
                     onLoginSuccess = {
-                        navController.navigate(Screen.Intro.route) {
-                            popUpTo(Screen.Login.route) { inclusive = true }
+                        scope.launch {
+                            val introDone = userPreferences.introCompleted.first()
+                            val nextRoute = if (introDone) Screen.Home.route else Screen.Intro.route
+                            navController.navigate(nextRoute) {
+                                popUpTo(Screen.Login.route) { inclusive = true }
+                            }
                         }
                     }
                 )
@@ -202,9 +208,6 @@ fun RafiqNavigation(
             }
             composable(Screen.LiveTracking.route) {
                 LiveTrackingScreen(navController = navController)
-            }
-            composable(Screen.Payment.route) {
-                PaymentScreen(navController = navController)
             }
             composable(
                 route = Screen.BookingInvoice.route,

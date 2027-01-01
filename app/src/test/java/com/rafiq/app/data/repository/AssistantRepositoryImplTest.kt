@@ -12,10 +12,15 @@ import com.rafiq.app.domain.model.Assistant
 import com.rafiq.app.domain.model.BookingRequest
 import com.rafiq.app.domain.model.DisabilityNeed
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
 
 class AssistantRepositoryImplTest {
@@ -152,14 +157,32 @@ class AssistantRepositoryImplTest {
     }
 
     @Test
-    fun findAssistants_remoteFailure_fallsBackToLocalDemoPool() = runBlocking {
+    fun findAssistants_networkFailure_propagatesFriendlyError() {
         val repo = AssistantRepositoryImpl(FakeMarketplaceApi { throw IOException("server down") })
-        val results = repo.findAssistants(request(setOf(DisabilityNeed.WHEELCHAIR), budget = 200.0))
 
-        assertTrue(results.isNotEmpty())
-        assertTrue(results.all { it.hourlyPrice <= 200.0 })
-        assertTrue(results.all { it.supports(DisabilityNeed.WHEELCHAIR) })
-        // Local demo pool ids are short non-UUID ids like "a1".
-        assertTrue(results.none { it.id.contains("-") })
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { repo.findAssistants(request(setOf(DisabilityNeed.WHEELCHAIR), budget = 200.0)) }
+        }
+        assertTrue(error.message!!.contains("Couldn't reach RAFIQ servers"))
+    }
+
+    @Test
+    fun findAssistants_serverRejects_surfacesServerMessage() {
+        val body = "{\"error\":\"Invalid needs\"}".toResponseBody("application/json".toMediaType())
+        val repo = AssistantRepositoryImpl(FakeMarketplaceApi {
+            throw HttpException(Response.error<Any>(400, body))
+        })
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { repo.findAssistants(request(setOf(DisabilityNeed.WHEELCHAIR), budget = 200.0)) }
+        }
+        assertEquals("Invalid needs", error.message)
+    }
+
+    @Test
+    fun findAssistants_emptyServerResult_staysEmpty() = runBlocking {
+        val repo = AssistantRepositoryImpl(FakeMarketplaceApi { AssistantsResponse(emptyList()) })
+        val results = repo.findAssistants(request(setOf(DisabilityNeed.HEARING), budget = 200.0))
+        assertTrue(results.isEmpty())
     }
 }

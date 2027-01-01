@@ -30,7 +30,7 @@ router.post('/register', async (req, res) => {
       `INSERT INTO users (id, email, password_hash, display_name)
        VALUES ($1, $2, $3, $4)
        RETURNING id, email, display_name, disability_type, emergency_contact, 
-                 guardian_mode, language, dark_theme, font_size, font_family,
+                 language, dark_theme, font_size, font_family,
                  speech_rate, total_points, is_guest, created_at`,
       [id, email.toLowerCase(), passwordHash, displayName || '']
     );
@@ -95,7 +95,7 @@ router.post('/guest', async (req, res) => {
       `INSERT INTO users (id, email, password_hash, display_name, is_guest)
        VALUES ($1, $2, $3, $4, true)
        RETURNING id, email, display_name, disability_type, emergency_contact,
-                 guardian_mode, language, dark_theme, font_size, font_family,
+                 language, dark_theme, font_size, font_family,
                  speech_rate, total_points, is_guest, created_at`,
       [id, `${guestId}@rafiq.guest`, await bcrypt.hash(guestId, 12), 'Guest User']
     );
@@ -115,7 +115,7 @@ router.get('/me', authenticateToken, async (req, res) => {
   try {
     const result = await db.query(
       `SELECT id, email, display_name, disability_type, emergency_contact,
-              guardian_mode, language, dark_theme, font_size, font_family,
+              language, dark_theme, font_size, font_family,
               speech_rate, total_points, is_guest, created_at, last_login_at
        FROM users WHERE id = $1`,
       [req.user.id]

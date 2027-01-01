@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../config/database');
 const { authenticateToken } = require('../middleware/auth');
+const { pointsForAction } = require('../services/scoring');
 
 const router = express.Router();
 
@@ -11,21 +12,21 @@ router.get('/', async (req, res) => {
     const offset = parseInt(req.query.offset) || 0;
 
     const result = await db.query(
-      `SELECT id, display_name, disability_type, total_points
+      `SELECT id, display_name, total_points
        FROM users
-       ORDER BY total_points DESC
+       ORDER BY total_points DESC, created_at ASC
        LIMIT $1 OFFSET $2`,
       [limit, offset]
     );
 
     const countResult = await db.query('SELECT COUNT(*) FROM users');
-    const total = parseInt(countResult.rows[0].count);
+    const total = parseInt(countResult.rows[0].count, 10);
 
     res.json({
       leaderboard: result.rows,
       total,
       limit,
-      offset
+      offset,
     });
   } catch (error) {
     console.error('Scoreboard error:', error);
@@ -33,45 +34,11 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/scoreboard/rank/:userId
-router.get('/rank/:userId', async (req, res) => {
-  try {
-    const { userId } = req.params;
-
-    const result = await db.query(
-      `SELECT id, total_points FROM users WHERE id = $1`,
-      [userId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const rankResult = await db.query(
-      `SELECT COUNT(*) + 1 as rank FROM users
-       WHERE total_points > (SELECT total_points FROM users WHERE id = $1)`,
-      [userId]
-    );
-
-    const user = result.rows[0];
-    const rank = parseInt(rankResult.rows[0].rank);
-
-    res.json({
-      userId: user.id,
-      totalPoints: user.total_points,
-      rank
-    });
-  } catch (error) {
-    console.error('Rank error:', error);
-    res.status(500).json({ error: 'Failed to fetch rank' });
-  }
-});
-
 // GET /api/scoreboard/my-rank
 router.get('/my-rank', authenticateToken, async (req, res) => {
   try {
     const rankResult = await db.query(
-      `SELECT COUNT(*) + 1 as rank FROM users
+      `SELECT COUNT(*) + 1 AS rank FROM users
        WHERE total_points > (SELECT total_points FROM users WHERE id = $1)`,
       [req.user.id]
     );
@@ -81,14 +48,17 @@ router.get('/my-rank', authenticateToken, async (req, res) => {
       [req.user.id]
     );
 
-    const rank = parseInt(rankResult.rows[0].rank);
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const rank = parseInt(rankResult.rows[0].rank, 10);
     const totalPoints = userResult.rows[0].total_points;
 
-    // Get nearby users
     const aboveResult = await db.query(
       `SELECT id, display_name, total_points FROM users
        WHERE total_points > $1
-       ORDER BY total_points ASC
+       ORDER BY total_points ASC, created_at ASC
        LIMIT 2`,
       [totalPoints]
     );
@@ -96,7 +66,7 @@ router.get('/my-rank', authenticateToken, async (req, res) => {
     const belowResult = await db.query(
       `SELECT id, display_name, total_points FROM users
        WHERE total_points < $1
-       ORDER BY total_points DESC
+       ORDER BY total_points DESC, created_at ASC
        LIMIT 2`,
       [totalPoints]
     );
@@ -105,7 +75,7 @@ router.get('/my-rank', authenticateToken, async (req, res) => {
       rank,
       totalPoints,
       nearbyAbove: aboveResult.rows.reverse(),
-      nearbyBelow: belowResult.rows
+      nearbyBelow: belowResult.rows,
     });
   } catch (error) {
     console.error('My rank error:', error);
@@ -113,51 +83,36 @@ router.get('/my-rank', authenticateToken, async (req, res) => {
   }
 });
 
-// GET /api/scoreboard/history
-router.get('/history', authenticateToken, async (req, res) => {
+// POST /api/scoreboard/points  { action: "chat_message" | "voice_command" | "add_place" }
+// Clients report what they did, never how many points to add.
+router.post('/points', authenticateToken, async (req, res) => {
   try {
-    const result = await db.query(
-      `SELECT id, points, reason, created_at
-       FROM score_events
-       WHERE user_id = $1
-       ORDER BY created_at DESC
-       LIMIT 100`,
-      [req.user.id]
-    );
-
-    res.json({ events: result.rows });
-  } catch (error) {
-    console.error('Score history error:', error);
-    res.status(500).json({ error: 'Failed to fetch score history' });
-  }
-});
-
-// POST /api/scoreboard/add-points
-router.post('/add-points', authenticateToken, async (req, res) => {
-  try {
-    const { points, reason } = req.body;
-
-    if (!points || points <= 0) {
-      return res.status(400).json({ error: 'Points must be a positive number' });
+    const action = req.body?.action;
+    const points = pointsForAction(action);
+    if (points === null) {
+      return res.status(400).json({ error: 'Unknown score action' });
     }
 
-    await db.query(
-      'UPDATE users SET total_points = total_points + $1 WHERE id = $2',
-      [points, req.user.id]
-    );
+    const result = await db.withTransaction(async (client) => {
+      const updated = await client.query(
+        'UPDATE users SET total_points = total_points + $1 WHERE id = $2 RETURNING total_points',
+        [points, req.user.id]
+      );
+      if (updated.rows.length === 0) return null;
 
-    await db.query(
-      `INSERT INTO score_events (user_id, points, reason)
-       VALUES ($1, $2, $3)`,
-      [req.user.id, points, reason || 'activity']
-    );
+      await client.query(
+        `INSERT INTO score_events (user_id, points, reason)
+         VALUES ($1, $2, $3)`,
+        [req.user.id, points, action]
+      );
+      return updated.rows[0].total_points;
+    });
 
-    const result = await db.query(
-      'SELECT total_points FROM users WHERE id = $1',
-      [req.user.id]
-    );
+    if (result === null) {
+      return res.status(404).json({ error: 'User not found' });
+    }
 
-    res.json({ totalPoints: result.rows[0].total_points, pointsAdded: points });
+    res.json({ totalPoints: result, pointsAdded: points });
   } catch (error) {
     console.error('Add points error:', error);
     res.status(500).json({ error: 'Failed to add points' });

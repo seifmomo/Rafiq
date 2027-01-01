@@ -10,8 +10,7 @@ import com.rafiq.app.BuildConfig
  */
 object ApiConstants {
     val BASE_URL: String = BuildConfig.API_BASE_URL
-    val WS_URL: String = BuildConfig.WS_URL
     const val CONNECT_TIMEOUT = 8L
-    const val READ_TIMEOUT = 8L
+    const val READ_TIMEOUT = 20L
     const val WRITE_TIMEOUT = 8L
 }

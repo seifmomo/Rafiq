@@ -225,7 +225,7 @@ private fun InvoiceContent(booking: com.rafiq.app.domain.model.BookingRecord) {
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "An official invoice & payment confirmation are shared with your assistant. Contact support for billing questions.",
+            "This summary is shared with your assistant. RAFIQ does not process payments in the app.",
             style = MaterialTheme.typography.bodySmall,
             color = OnSurfaceVariant,
             textAlign = TextAlign.Center

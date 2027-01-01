@@ -9,14 +9,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,10 +30,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import com.rafiq.app.ui.theme.NeonOrange
-import com.rafiq.app.ui.theme.NeonOrangeLight
-import com.rafiq.app.ui.components.RafiqTopBar
 import com.rafiq.app.data.remote.dto.LeaderboardEntryDto
+import com.rafiq.app.data.remote.dto.MyRankResponse
+import com.rafiq.app.ui.components.RafiqTopBar
+import com.rafiq.app.ui.theme.NeonOrange
+
+private data class EarnAction(
+    val label: String,
+    val points: Int,
+    val icon: ImageVector,
+    val color: Color
+)
+
+/** Must match the point values the backend awards in services/scoring.js. */
+private val EARN_ACTIONS = listOf(
+    EarnAction("Send a chat message", 10, Icons.Default.Chat, NeonOrange),
+    EarnAction("Use a voice command", 15, Icons.Default.Mic, Color(0xFF10B981)),
+    EarnAction("Add an accessible place", 50, Icons.Default.AddLocationAlt, Color(0xFFF59E0B))
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +59,7 @@ fun CompanionScoreScreen(
     val leaderboard by viewModel.leaderboard.collectAsState()
     val myRank by viewModel.myRank.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val error by viewModel.error.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -64,13 +78,6 @@ fun CompanionScoreScreen(
         else -> 3000
     }
     val progress = (totalPoints.toFloat() / nextLevelPoints).coerceAtMost(1f)
-
-    val categories = listOf(
-        ScoreCategory("Places Explored", 240, 500, Icons.Default.LocationOn, NeonOrange),
-        ScoreCategory("Exercises Done", 85, 300, Icons.Default.FitnessCenter, Color(0xFF10B981)),
-        ScoreCategory("Emergency Drills", 12, 50, Icons.Default.LocalHospital, Color(0xFFEF4444)),
-        ScoreCategory("Achievements", 8, 20, Icons.Default.EmojiEvents, Color(0xFFF59E0B))
-    )
 
     Scaffold(
         topBar = {
@@ -110,14 +117,14 @@ fun CompanionScoreScreen(
                     totalPoints = totalPoints,
                     level = level,
                     nextLevelPoints = nextLevelPoints,
-                    progress = progress,
-                    categories = categories
+                    progress = progress
                 )
                 1 -> LeaderboardTab(
                     leaderboard = leaderboard,
                     myRank = myRank,
                     isLoading = isLoading,
-                    onRefresh = { viewModel.loadLeaderboard() }
+                    error = error,
+                    onRefresh = { viewModel.refresh() }
                 )
             }
         }
@@ -129,8 +136,7 @@ private fun MyScoreTab(
     totalPoints: Int,
     level: String,
     nextLevelPoints: Int,
-    progress: Float,
-    categories: List<ScoreCategory>
+    progress: Float
 ) {
     Column(
         modifier = Modifier
@@ -189,14 +195,20 @@ private fun MyScoreTab(
                 Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
                     progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
                     color = NeonOrange,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "$totalPoints / $nextLevelPoints to next level",
+                    text = if (totalPoints >= nextLevelPoints) {
+                        "Top level reached"
+                    } else {
+                        "$totalPoints / $nextLevelPoints to next level"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -204,15 +216,21 @@ private fun MyScoreTab(
         }
 
         Text(
-            text = "Score Breakdown",
+            text = "How to earn points",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Black,
             letterSpacing = 0.5.sp
         )
 
-        categories.forEach { cat ->
-            ScoreCategoryCard(cat)
+        EARN_ACTIONS.forEach { action ->
+            EarnActionCard(action)
         }
+
+        Text(
+            text = "Points are saved on this device and synced to the leaderboard when you're online.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
     }
@@ -221,13 +239,40 @@ private fun MyScoreTab(
 @Composable
 private fun LeaderboardTab(
     leaderboard: List<LeaderboardEntryDto>,
-    myRank: com.rafiq.app.data.remote.dto.MyRankResponse?,
+    myRank: MyRankResponse?,
     isLoading: Boolean,
+    error: String?,
     onRefresh: () -> Unit
 ) {
     if (isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = NeonOrange)
+        }
+    } else if (error != null && leaderboard.isEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                Icons.Default.EmojiEvents,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = Color.Gray
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = error,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(onClick = onRefresh) {
+                Text("Try again")
+            }
         }
     } else if (leaderboard.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -335,24 +380,18 @@ private fun LeaderboardRow(index: Int, entry: LeaderboardEntryDto) {
                     "#$index",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (index <= 3) medalColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(32.dp)
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    entry.displayName ?: "RAFIQ User",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                entry.disabilityType?.let { type ->
-                    if (type.isNotEmpty()) {
-                        Text(type, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
+            Text(
+                text = entry.displayName?.takeIf { it.isNotBlank() } ?: "RAFIQ User",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
 
             Text(
                 "${entry.totalPoints} pts",
@@ -364,17 +403,8 @@ private fun LeaderboardRow(index: Int, entry: LeaderboardEntryDto) {
     }
 }
 
-private data class ScoreCategory(
-    val label: String,
-    val current: Int,
-    val max: Int,
-    val icon: ImageVector,
-    val color: Color
-)
-
 @Composable
-private fun ScoreCategoryCard(category: ScoreCategory) {
-    val fraction = (category.current.toFloat() / category.max).coerceAtMost(1f)
+private fun EarnActionCard(action: EarnAction) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -389,39 +419,30 @@ private fun ScoreCategoryCard(category: ScoreCategory) {
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(category.color.copy(alpha = 0.2f)),
+                    .background(action.color.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = category.icon,
+                    imageVector = action.icon,
                     contentDescription = null,
-                    tint = category.color,
+                    tint = action.color,
                     modifier = Modifier.size(24.dp)
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = category.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth().height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = category.color,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "${category.current} / ${category.max}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = action.label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "+${action.points} pts",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Black,
+                color = action.color
+            )
         }
     }
 }

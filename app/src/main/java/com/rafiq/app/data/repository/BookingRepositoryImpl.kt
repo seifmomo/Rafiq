@@ -20,8 +20,6 @@ import javax.inject.Inject
 /**
  * Bookings: created on the server (authoritative pricing + an assistant who can
  * actually accept them) and cached locally in Room for history/invoices.
- * Assistants from the bundled offline demo pool (non-UUID ids) are stored
- * on-device only.
  */
 class BookingRepositoryImpl @Inject constructor(
     private val bookingRecordDao: BookingRecordDao,
@@ -32,13 +30,6 @@ class BookingRepositoryImpl @Inject constructor(
         bookingRecordDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     override suspend fun saveBooking(booking: Booking): BookingRecord {
-        if (!UUID_PATTERN.matches(booking.assistant.id)) {
-            // Offline demo assistant: keep the old on-device-only behaviour.
-            val local = booking.toRecord()
-            bookingRecordDao.insert(local.toEntity())
-            return local
-        }
-
         val request = CreateBookingRequest(
             assistantId = booking.assistant.id,
             needs = booking.request.needs.map { it.name },

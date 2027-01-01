@@ -4,8 +4,8 @@ import com.rafiq.app.data.local.TokenManager
 import com.rafiq.app.data.local.UserPreferences
 import com.rafiq.app.data.remote.api.AuthApi
 import com.rafiq.app.data.remote.api.UserApi
+import com.google.gson.JsonParser
 import com.rafiq.app.data.remote.dto.*
-import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -72,7 +72,6 @@ class AuthRepository @Inject constructor(
     suspend fun logout() {
         tokenManager.clearToken()
         userPreferences.setLoggedIn(false)
-        userPreferences.setIntroCompleted(false)
         userPreferences.setWhatsNewVersion(0)
     }
 
@@ -120,9 +119,14 @@ class AuthRepository @Inject constructor(
     private fun parseError(errorBody: String?, fallback: String): Result.Error {
         val body = errorBody ?: return Result.Error(fallback)
         return try {
-            val json = JSONObject(body)
-            val message = json.optString("error").ifEmpty { fallback }
-            val code = json.optString("code").ifEmpty { null }
+            val parsed = JsonParser.parseString(body)
+            if (!parsed.isJsonObject) {
+                return Result.Error(if (body.isBlank()) fallback else body)
+            }
+            val json = parsed.asJsonObject
+            val message = json.get("error")?.takeIf { it.isJsonPrimitive }?.asString
+                ?.ifBlank { null } ?: fallback
+            val code = json.get("code")?.takeIf { it.isJsonPrimitive }?.asString?.ifBlank { null }
             Result.Error(message, code)
         } catch (e: Exception) {
             Result.Error(if (body.isBlank()) fallback else body)

@@ -1,19 +1,15 @@
 package com.rafiq.app.safety
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.SmsManager
 import android.util.Log
-import androidx.core.content.ContextCompat
 import com.rafiq.app.data.local.UserPreferences
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
-import com.google.firebase.database.FirebaseDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
@@ -29,8 +25,9 @@ data class SosSendResult(
 
 /**
  * Single SOS sending path shared by the manual SOS button (SosViewModel) and the
- * automatic fall detection service (FallSensorService): grab a high-accuracy fix,
- * text the emergency contact, then mirror the alert into Firebase for any guardian.
+ * automatic fall detection service (FallSensorService): grab a high-accuracy fix
+ * and text the saved emergency contact a map link. The SMS is sent directly
+ * from the phone; nothing is uploaded to a server.
  */
 @Singleton
 class SosAlertSender @Inject constructor(
@@ -56,13 +53,23 @@ class SosAlertSender @Inject constructor(
     }
 
     suspend fun sendAlert(): SosSendResult {
-        val contact = userPreferences.emergencyContact.first()
+        val contact = userPreferences.emergencyContact.first().trim()
         val (lat, lng) = currentLocation()
         val locationUrl = if (lat != 0.0 || lng != 0.0) {
             "https://maps.google.com/?q=$lat,$lng"
         } else {
             null
         }
+
+        if (contact.isEmpty()) {
+            return SosSendResult(
+                latitude = lat,
+                longitude = lng,
+                locationUrl = locationUrl,
+                error = "No emergency contact is set. Add one in Settings, or use Share below."
+            )
+        }
+
         val message = "EMERGENCY: RAFIQ user needs help! ${locationUrl ?: "Location unavailable"}"
 
         return try {
@@ -74,32 +81,11 @@ class SosAlertSender @Inject constructor(
             }
             smsManager.sendTextMessage(contact, null, message, null, null)
 
-            writeAlertToFirebase(lat, lng, message, contact)
-
             SosSendResult(latitude = lat, longitude = lng, locationUrl = locationUrl)
         } catch (e: SecurityException) {
             SosSendResult(error = "SMS permission not granted. Use Share / Call below to alert your contact.")
         } catch (e: Exception) {
             SosSendResult(error = "Failed to send SMS: ${e.localizedMessage ?: "Unknown error"}")
-        }
-    }
-
-    private fun writeAlertToFirebase(lat: Double, lng: Double, message: String, contactNumber: String) {
-        try {
-            val database = FirebaseDatabase.getInstance().getReference("sos_alerts")
-            val userId = "demo_user"
-            val alertId = database.child(userId).push().key ?: return
-            database.child(userId).child(alertId).setValue(
-                mapOf(
-                    "timestamp" to System.currentTimeMillis(),
-                    "latitude" to lat,
-                    "longitude" to lng,
-                    "message" to message,
-                    "targetNumber" to contactNumber
-                )
-            )
-        } catch (e: Exception) {
-            Log.w("SosAlertSender", "Firebase SOS skipped (Firebase not configured)", e)
         }
     }
 }

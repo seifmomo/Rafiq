@@ -315,38 +315,6 @@ fun SettingsScreen(
 
             HorizontalDivider()
 
-            Text("Guardian Mode", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                val guardianMode by settingsViewModel.guardianMode.collectAsState()
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Receive Guardian Alerts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                "Get full-screen emergency alerts and siren when someone you care about triggers SOS",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Switch(
-                            checked = guardianMode,
-                            onCheckedChange = { settingsViewModel.setGuardianMode(it) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary)
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider()
-
             Text("Data Backup", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Card(
                 modifier = Modifier.fillMaxWidth(),

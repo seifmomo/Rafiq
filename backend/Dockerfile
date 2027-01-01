@@ -11,5 +11,5 @@ COPY src ./src
 
 EXPOSE 3000
 
-# Apply pending migrations, then start the API + WebSocket server.
+# Apply pending migrations, then start the API server.
 CMD ["sh", "-c", "node db/migrate.js && node src/index.js"]

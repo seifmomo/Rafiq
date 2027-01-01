@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.rafiq.app.data.local.UserPreferences
 import com.rafiq.app.data.repository.AuthRepository
 import com.rafiq.app.data.remote.api.UserApi
-import com.rafiq.app.data.remote.dto.GuardianModeRequest
 import com.rafiq.app.data.remote.dto.UpdateProfileRequest
 import com.rafiq.app.util.BackupManager
 import com.rafiq.app.util.LocaleManager
@@ -29,7 +28,7 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val emergencyContact: StateFlow<String> = userPreferences.emergencyContact
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "+1234567890")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     val darkTheme: StateFlow<String> = userPreferences.darkTheme
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "system")
@@ -45,9 +44,6 @@ class SettingsViewModel @Inject constructor(
 
     val speechRate: StateFlow<Float> = userPreferences.speechRate
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1.0f)
-
-    val guardianMode: StateFlow<Boolean> = userPreferences.guardianMode
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     private val _logoutState = MutableStateFlow<LogoutState>(LogoutState.Idle)
     val logoutState: StateFlow<LogoutState> = _logoutState.asStateFlow()
@@ -107,15 +103,6 @@ class SettingsViewModel @Inject constructor(
             userPreferences.setSpeechRate(rate)
             try {
                 userApi.updateProfile(UpdateProfileRequest(speechRate = rate.toDouble()))
-            } catch (_: Exception) {}
-        }
-    }
-
-    fun setGuardianMode(enabled: Boolean) {
-        viewModelScope.launch {
-            userPreferences.setGuardianMode(enabled)
-            try {
-                userApi.updateGuardianMode(GuardianModeRequest(enabled))
             } catch (_: Exception) {}
         }
     }

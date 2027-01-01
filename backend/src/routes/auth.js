@@ -163,13 +163,27 @@ router.put('/password', authenticateToken, async (req, res) => {
 });
 
 // DELETE /api/auth/account
+// Removes the account and everything tied to it. Bookings where the user was
+// the assistant are deleted first because bookings.assistant_id restricts
+// profile deletion; the rest cascades from users.
 router.delete('/account', authenticateToken, async (req, res) => {
+  const client = await db.pool.connect();
   try {
-    await db.query('DELETE FROM users WHERE id = $1', [req.user.id]);
+    await client.query('BEGIN');
+    await client.query(
+      `DELETE FROM bookings
+       WHERE assistant_id IN (SELECT id FROM assistant_profiles WHERE user_id = $1)`,
+      [req.user.id]
+    );
+    await client.query('DELETE FROM users WHERE id = $1', [req.user.id]);
+    await client.query('COMMIT');
     res.json({ message: 'Account deleted successfully' });
   } catch (error) {
+    await client.query('ROLLBACK');
     console.error('Delete account error:', error);
     res.status(500).json({ error: 'Failed to delete account' });
+  } finally {
+    client.release();
   }
 });
 

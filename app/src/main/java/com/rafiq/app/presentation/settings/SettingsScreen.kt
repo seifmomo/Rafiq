@@ -94,16 +94,24 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var deletingAccount by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
+
+    val restartApp: () -> Unit = {
+        context.startActivity(
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+        java.lang.System.exit(0)
+    }
+
     LaunchedEffect(logoutState) {
         if (logoutState is com.rafiq.app.presentation.settings.SettingsViewModel.LogoutState.Done) {
-            context.startActivity(
-                context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-                    addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or
-                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            )
-            java.lang.System.exit(0)
+            restartApp()
         }
     }
 
@@ -411,6 +419,83 @@ fun SettingsScreen(
                     },
                     dismissButton = {
                         TextButton(onClick = { showLogoutDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            OutlinedButton(
+                onClick = {
+                    deleteError = null
+                    showDeleteDialog = true
+                },
+                enabled = !deletingAccount,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) {
+                if (deletingAccount) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Delete Account", fontWeight = FontWeight.Bold)
+                }
+            }
+            deleteError?.let { message ->
+                Text(
+                    text = message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { contentDescription = "Delete account error: $message" }
+                )
+            }
+
+            if (showDeleteDialog) {
+                AlertDialog(
+                    onDismissRequest = { if (!deletingAccount) showDeleteDialog = false },
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    title = {
+                        Text("Delete Account?", fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
+                    },
+                    text = {
+                        Text(
+                            "This permanently deletes your RAFIQ account, chat history, score points, and bookings " +
+                                "from our servers. Data stored only on this phone (such as saved places and " +
+                                "medications) stays until you clear app data or uninstall RAFIQ. This cannot be undone.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                deletingAccount = true
+                                settingsViewModel.deleteAccount { ok, message ->
+                                    deletingAccount = false
+                                    showDeleteDialog = false
+                                    if (ok) {
+                                        restartApp()
+                                    } else {
+                                        deleteError = message
+                                    }
+                                }
+                            },
+                            enabled = !deletingAccount,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Delete", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { showDeleteDialog = false },
+                            enabled = !deletingAccount
+                        ) {
                             Text("Cancel")
                         }
                     }

@@ -96,7 +96,7 @@ class AuthRepository @Inject constructor(
                 userPreferences.setLoggedIn(false)
                 Result.Success("Account deleted")
             } else {
-                Result.Error("Failed to delete account")
+                parseError(response.errorBody()?.string(), "Failed to delete account")
             }
         } catch (e: Exception) {
             Result.Error(e.localizedMessage ?: "Network error")

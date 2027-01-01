@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAFIQ Privacy Policy</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.65; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 1.9rem; margin-bottom: 4px; }
+  h2 { font-size: 1.2rem; margin-top: 34px; }
+  h3 { font-size: 1rem; margin-top: 22px; }
+  .updated { opacity: .7; margin-top: 0; }
+  ul { padding-left: 22px; }
+  a { color: #0155f3; }
+  @media (prefers-color-scheme: dark) { a { color: #49e5eb; } }
+</style>
+</head>
+<body>
+<main>
+<h1>RAFIQ Privacy Policy</h1>
+<p class="updated"><strong>Last updated:</strong> January 1, 2027</p>
+
+<p>RAFIQ (&ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;the app&rdquo;) is an accessibility assistant and
+human-support marketplace for Android, published by the RAFIQ developer. This policy explains what
+data the app handles, why, and the choices you have.</p>
+
+<h2>Data we collect</h2>
+
+<h3>Account data</h3>
+<p>When you create an account we collect your <strong>name</strong>, <strong>email address</strong>,
+and a hashed version of your <strong>password</strong>. Passwords are hashed with bcrypt on the server
+and are never stored in plain text. You may optionally add a disability category to your profile to
+personalise replies; it is visible only to you.</p>
+
+<h3>Content you create</h3>
+<ul>
+  <li><strong>Chat messages</strong> you send to the RAFIQ AI assistant, and the replies, are stored on
+  our backend so your conversation history stays in sync. To generate a reply, your prompt and a short
+  recent conversation history are sent to a third-party AI provider (OpenAI or Google Gemini). You can
+  clear your history in the app, which deletes the stored messages, and deleting your account removes
+  all of them.</li>
+  <li><strong>Bookings</strong> you make with a human assistant (your stated needs, pickup and
+  destination, date/time, budget, and booking status/history) are stored on our backend so you and the
+  assistant can manage the booking.</li>
+  <li><strong>Assistant profiles</strong> (bio, languages, specialties, hourly rate, city) are stored
+  if you register as an assistant.</li>
+  <li><strong>Ratings and reviews</strong> you submit for a completed booking are stored with the
+  booking.</li>
+  <li><strong>Companion score</strong> activity (which in-app actions earned points and when) is stored
+  on our backend to calculate your score and the leaderboard.</li>
+</ul>
+
+<h3>Safety and emergency data</h3>
+<ul>
+  <li><strong>Emergency contact name and phone number</strong> and your <strong>medical/medication
+  details</strong> are stored only on your device. When you trigger an SOS or the fall detector fires,
+  RAFIQ sends an <strong>SMS from your phone</strong> to your saved emergency contact(s) using your
+  mobile carrier. The message contains your name and, if location permission is granted, a Google Maps
+  link with your last known location. We do not receive a copy of this SMS.</li>
+  <li><strong>Fall detection</strong> runs entirely on your device using the accelerometer. No sensor
+  data is uploaded.</li>
+  <li><strong>Live location sharing</strong> is local to your device: the app shows your position to
+  you while sharing is active. It does not upload your location to our servers.</li>
+</ul>
+
+<h3>Location</h3>
+<ul>
+  <li><strong>Maps and nearby hospitals:</strong> when you open the map, the app downloads map tiles
+  from CARTO/OpenStreetMap using your IP address. When you search for nearby hospitals, your
+  approximate coordinates are sent to the public OpenStreetMap Overpass API to find nearby facilities.
+  Neither request includes your account identity.</li>
+  <li><strong>Places you save</strong> (name, address, coordinates, notes) are stored on your device.</li>
+</ul>
+
+<h3>Device data</h3>
+<p>We do not collect advertising identifiers, contacts, call logs, installed-app lists, or precise
+background location. The app does not contain advertising or third-party analytics SDKs.</p>
+
+<h2>How we use data</h2>
+<ul>
+  <li>To provide and secure your account and sign you in.</li>
+  <li>To generate AI assistant replies, manage bookings, ratings, and the companion score.</li>
+  <li>To send emergency SMS messages that you initiate.</li>
+  <li>To operate, troubleshoot, and prevent abuse of the service (rate limiting, authentication,
+  server logs that may include IP addresses and request times).</li>
+</ul>
+<p>We do <strong>not</strong> sell your personal data and do <strong>not</strong> use it for
+advertising.</p>
+
+<h2>Sharing with third parties</h2>
+<ul>
+  <li><strong>AI provider</strong> (OpenAI or Google Gemini): receives your chat prompt and a short
+  recent conversation history to generate a reply, on our behalf.</li>
+  <li><strong>Hosting and database providers</strong>: store account, chat, booking, and score data on
+  our behalf.</li>
+  <li><strong>CARTO / OpenStreetMap / Overpass</strong>: receive map and place requests as described
+  above.</li>
+  <li><strong>Your mobile carrier</strong>: delivers SOS SMS messages.</li>
+  <li><strong>Legal reasons</strong>: we may disclose data if required by law or to protect the safety
+  and rights of users.</li>
+</ul>
+
+<h2>Data retention and deletion</h2>
+<p>Account, chat, booking, rating, and score data are kept while your account is active. You can
+delete your account inside the app (<strong>Settings &rarr; Delete Account</strong>), which permanently
+removes your account, chats, bookings, ratings, and score data from our servers. Data stored only on
+your device (saved places, medications, emergency contacts, preferences, chat history) is removed when
+you clear the app&rsquo;s storage or uninstall the app.</p>
+
+<h2>Security</h2>
+<p>Passwords are hashed, API traffic uses HTTPS in release builds, and access tokens are stored in
+private app storage. No method of transmission or storage is completely secure, so we cannot guarantee
+absolute security.</p>
+
+<h2>Children</h2>
+<p>RAFIQ is not directed to children under 13. We do not knowingly collect data from children.</p>
+
+<h2>Medical and emergency disclaimer</h2>
+<p>RAFIQ provides accessibility assistance and is <strong>not</strong> a medical device or a
+replacement for emergency services. Fall detection and SOS alerts depend on device sensors,
+permissions, battery, and mobile coverage and may fail. Always call your local emergency number in an
+emergency.</p>
+
+<h2>Changes</h2>
+<p>We may update this policy. We will update the &ldquo;Last updated&rdquo; date above and, for
+material changes, notify you in the app.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy or your data: open an issue at
+<a href="https://github.com/seifmomo/Rafiq/issues">github.com/seifmomo/Rafiq/issues</a> or contact the
+developer through the Google Play listing.</p>
+</main>
+</body>
+</html>

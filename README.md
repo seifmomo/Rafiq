@@ -55,8 +55,8 @@ language recognition, an accessible map, and an AI assistant.
 │       ├── ui/           theme and shared components
 │       └── util/         classifiers, map tiles, backup, locale helpers
 ├── backend/              REST API (Express, PostgreSQL, JWT), tests, Dockerfile
-├── scripts/              release helpers (upload keystore generator)
-├── docs/                 logo asset
+├── scripts/              release helpers (upload keystore, brand asset generator)
+├── docs/                 logo, privacy policy, and Google Play submission pack (docs/store/)
 └── .github/workflows/    CI (backend tests + Android unit tests / debug build)
 ```
 
@@ -84,6 +84,7 @@ npm test                  # unit tests, no database required
 |---|---|
 | `PORT` | HTTP port (default `3000`) |
 | `DATABASE_URL` | PostgreSQL connection string |
+| `DATABASE_SSL` | `true` when the database provider requires TLS |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | JWT signing secret and lifetime |
 | `CORS_ORIGIN` | Allowed origin; set a real origin in production |
 | `RATE_LIMIT_*`, `WRITE_RATE_LIMIT_*` | General and write rate-limit windows |
@@ -140,14 +141,21 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 
   Back up the keystore and `keystore.properties` — both are required for every future update. The
   release build runs R8 minification and resource shrinking.
-- **Backend deployment.** Run the Docker image (or `npm start`) behind HTTPS with a managed
-  PostgreSQL database. Set a strong `JWT_SECRET`, a real `CORS_ORIGIN`, and AI provider keys.
-  The container applies pending migrations on boot.
-- **Store checklist.** Before publishing on Google Play: host the backend on your production
-  domain and point `RAFIQ_RELEASE_API_BASE_URL` at it; provide a privacy policy and complete the
-  Data safety form; justify the SMS, phone, location, and foreground-service permissions; upload
-  the AAB to internal testing first; and prepare store assets (icon, feature graphic,
-  screenshots).
+- **Backend deployment.** The repo ships a Render Blueprint (`render.yaml`) that provisions the
+  API container and a managed PostgreSQL database in one step: Render Dashboard → **New +** →
+  **Blueprint** → pick this repo, then fill the `sync: false` secrets (`ADMIN_PASSWORD` and
+  `OPENAI_API_KEY` or `GEMINI_API_KEY`). `JWT_SECRET` is generated automatically. After the first
+  deploy, set `RAFIQ_RELEASE_API_BASE_URL=https://<your-service-host>/api/` in
+  `gradle-secrets.properties`. Any other container host works too: build `backend/Dockerfile`, set
+  `DATABASE_URL` (plus `DATABASE_SSL=true` for TLS-only providers), a strong `JWT_SECRET`, a real
+  `CORS_ORIGIN`, and AI keys. The container applies pending migrations on boot; Render's free
+  Postgres expires after 30 days, so use a paid/managed database for production.
+- **Store checklist.** The Google Play submission pack lives in `docs/store/`: store listing copy,
+  Data safety answers, permission/foreground-service justifications, icon + feature graphic, and
+  the privacy policy (`docs/privacy-policy.html`, also served via GitHub Pages at
+  `https://seifmomo.github.io/Rafiq/privacy-policy.html`). Before publishing: deploy the backend,
+  set `RAFIQ_RELEASE_API_BASE_URL`, build the signed AAB, capture real-device screenshots, and
+  upload to internal testing first. See `docs/store/README.md` for the full checklist.
 
 ## Tests
 

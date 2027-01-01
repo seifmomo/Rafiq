@@ -6,6 +6,7 @@ import com.rafiq.app.data.remote.api.AuthApi
 import com.rafiq.app.data.remote.api.UserApi
 import com.google.gson.JsonParser
 import com.rafiq.app.data.remote.dto.*
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,7 +34,7 @@ class AuthRepository @Inject constructor(
                 parseError(response.errorBody()?.string(), "Login failed")
             }
         } catch (e: Exception) {
-            Result.Error(e.localizedMessage ?: "Network error")
+            Result.Error(networkErrorMessage(e))
         }
     }
 
@@ -49,7 +50,7 @@ class AuthRepository @Inject constructor(
                 parseError(response.errorBody()?.string(), "Registration failed")
             }
         } catch (e: Exception) {
-            Result.Error(e.localizedMessage ?: "Network error")
+            Result.Error(networkErrorMessage(e))
         }
     }
 
@@ -62,10 +63,10 @@ class AuthRepository @Inject constructor(
                 userPreferences.setLoggedIn(true)
                 Result.Success(body)
             } else {
-                Result.Error("Guest login failed")
+                parseError(response.errorBody()?.string(), "Guest login failed")
             }
         } catch (e: Exception) {
-            Result.Error(e.localizedMessage ?: "Network error")
+            Result.Error(networkErrorMessage(e))
         }
     }
 
@@ -84,7 +85,7 @@ class AuthRepository @Inject constructor(
                 parseError(response.errorBody()?.string(), "Failed to change password")
             }
         } catch (e: Exception) {
-            Result.Error(e.localizedMessage ?: "Network error")
+            Result.Error(networkErrorMessage(e))
         }
     }
 
@@ -99,7 +100,7 @@ class AuthRepository @Inject constructor(
                 parseError(response.errorBody()?.string(), "Failed to delete account")
             }
         } catch (e: Exception) {
-            Result.Error(e.localizedMessage ?: "Network error")
+            Result.Error(networkErrorMessage(e))
         }
     }
 
@@ -109,12 +110,20 @@ class AuthRepository @Inject constructor(
             if (response.isSuccessful) {
                 Result.Success(response.body()!!.user)
             } else {
-                Result.Error("Failed to update profile")
+                parseError(response.errorBody()?.string(), "Failed to update profile")
             }
         } catch (e: Exception) {
-            Result.Error(e.localizedMessage ?: "Network error")
+            Result.Error(networkErrorMessage(e))
         }
     }
+
+    /** Turns low-level socket/DNS failures into a message users can act on. */
+    private fun networkErrorMessage(e: Exception): String =
+        if (e is IOException) {
+            "Can't reach the RAFIQ server. Check your internet connection and try again."
+        } else {
+            e.localizedMessage ?: "Network error"
+        }
 
     private fun parseError(errorBody: String?, fallback: String): Result.Error {
         val body = errorBody ?: return Result.Error(fallback)

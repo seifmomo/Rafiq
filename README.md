@@ -112,8 +112,12 @@ production.
 1. Open the project root in Android Studio.
 2. Set `sdk.dir` in `local.properties` if Android Studio does not create it automatically.
 3. Configure backend URLs in `gradle-secrets.properties` at the repo root (git-ignored):
-   - Debug defaults to `http://10.0.2.2:3000/api/` (emulator → host machine). For a physical
-     phone, set `RAFIQ_DEBUG_API_BASE_URL=http://<computer-lan-ip>:3000/api/`.
+   - Debug defaults to `http://10.0.2.2:3000/api/` (emulator → host machine only). For a
+     physical phone on the same Wi-Fi: start the backend (`cd backend; npm start`), allow
+     Node.js/port 3000 through Windows Firewall on the Private network, then set
+     `RAFIQ_DEBUG_API_BASE_URL=http://<computer-lan-ip>:3000/api/` and rebuild/reinstall the
+     debug APK. If your PC's LAN IP changes, update this value and rebuild. (With a USB-connected
+     phone you can instead run `adb reverse tcp:3000 tcp:3000` and use `http://127.0.0.1:3000/api/`.)
    - Release defaults to `https://api.rafiq.app/api/`. Override with
      `RAFIQ_RELEASE_API_BASE_URL=https://your-domain/api/` before shipping.
    - Cleartext HTTP is allowed only in debug builds; release builds are HTTPS-only.

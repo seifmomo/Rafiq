@@ -92,14 +92,25 @@ is required for this route.
 
 ## Step 4 — Publish the APK for free (GitHub Releases)
 
-Anyone with an Android phone can download and install it for free:
+Anyone with an Android phone can download and install it for free.
 
-1. Open <https://github.com/seifmomo/Rafiq/releases> → **Draft a new release**.
+1. Open <https://github.com/seifmomo/Rafiq/releases/new> (or Releases → **Draft a new release**).
 2. **Choose a tag:** type `v1.0.0` → **Create new tag**.
 3. **Release title:** `RAFIQ 1.0.0`.
-4. Drag `RAFIQ-1.0.0.apk` into the **Attach binaries** box.
+4. Scroll down below the description box to the dashed area that says
+   **"Attach binaries by dropping them here or selecting them."**
+   Click the words **"selecting them"** (or drag the file into that box).
+   Choose `app\build\outputs\apk\release\app-release.apk` — rename a copy to
+   `RAFIQ-1.0.0.apk` first so the download has a clean name.
+   This file only exists after running `.gradlew.bat :app:assembleRelease` in Step 3;
+   `app-release.aab` is for the Play Store and cannot be installed directly.
 5. Click **Publish release**.
 6. Share this link: <https://github.com/seifmomo/Rafiq/releases/latest>
+
+Alternative: create the release from a terminal in the repo root (no clicking):
+```powershell
+gh release create v1.0.0 "app\build\outputs\apk\release\app-release.apk#RAFIQ-1.0.0.apk" --title "RAFIQ 1.0.0" --notes "Free Android release of RAFIQ."
+```
 
 On the phone: open the link in Chrome → tap `RAFIQ-1.0.0.apk` → **Download** →
 **Open** → allow **Install unknown apps** for Chrome → **Install**.

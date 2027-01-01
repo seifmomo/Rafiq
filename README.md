@@ -160,6 +160,9 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
   `https://seifmomo.github.io/Rafiq/privacy-policy.html`). Before publishing: deploy the backend,
   set `RAFIQ_RELEASE_API_BASE_URL`, build the signed AAB, capture real-device screenshots, and
   upload to internal testing first. See `docs/store/README.md` for the full checklist.
+- **Free publishing route ($0).** See `docs/publish-free.md` for a step-by-step guide to a free
+  Render + Neon backend, building the signed APK, and sharing it publicly through GitHub Releases
+  (or the paid Google Play / Apple App Store options).
 
 ## Tests
 

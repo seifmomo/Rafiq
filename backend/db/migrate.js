@@ -1,19 +1,21 @@
 const fs = require('fs');
 const path = require('path');
-const { Pool } = require('pg');
 require('dotenv').config();
 
 /**
  * Applies every .sql file in db/migrations in filename order, once each.
  * Applied files are tracked in schema_migrations so adding a migration is
  * just dropping a new 00N_name.sql file into the folder.
+ *
+ * Uses the shared pool from src/config/database so DATABASE_SSL is honoured
+ * for managed providers (Neon, Supabase, Railway public URLs, etc.).
  */
 async function migrate() {
   if (!process.env.DATABASE_URL) {
     console.error('DATABASE_URL is not set. Copy .env.example to .env first.');
     process.exit(1);
   }
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const { pool } = require('../src/config/database');
   const client = await pool.connect();
   try {
     await client.query(`

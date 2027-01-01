@@ -11,6 +11,8 @@ import com.rafiq.app.BuildConfig
 object ApiConstants {
     val BASE_URL: String = BuildConfig.API_BASE_URL
     const val CONNECT_TIMEOUT = 8L
-    const val READ_TIMEOUT = 20L
-    const val WRITE_TIMEOUT = 8L
+    // 60s so free hosts that cold-start after idling (e.g. Render free) can
+    // still answer the first request instead of failing at 8-20s.
+    const val READ_TIMEOUT = 60L
+    const val WRITE_TIMEOUT = 15L
 }
